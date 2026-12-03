@@ -1,0 +1,11 @@
+{
+  "name": "my-scale-media-website",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@vercel/functions": "^3.12.1"
+  }
+}

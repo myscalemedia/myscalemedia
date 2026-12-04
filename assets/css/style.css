@@ -1123,6 +1123,17 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 @media (hover: hover) and (pointer: fine) {
   .reel-cat[data-click-next]:not([data-fits]) .reel-cat__track .reel-phone { cursor: pointer; }
 }
+/* Sound pill on Recent work videos (subpages.js): "Click for sound" while silent; a round teal
+   speaker while the sound is on. Clicking it never moves the row. */
+.card-sound { position: absolute; top: 12px; right: 12px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 12px 0 9px; border: 0; border-radius: 999px; background: rgba(12, 14, 13, 0.58); color: #fff; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background-color 0.25s, transform 0.3s var(--ease); }
+.card-sound svg { width: 16px; height: 16px; flex: none; }
+.card-sound:hover { background: rgba(12, 14, 13, 0.78); transform: scale(1.04); }
+.card-sound:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.card-sound .card-sound__on { display: none; }
+.card-sound.is-on { padding: 0; width: 32px; background: var(--accent); }
+.card-sound.is-on:hover { background: var(--accent); }
+.card-sound.is-on .card-sound__on { display: block; }
+.card-sound.is-on .card-sound__off, .card-sound.is-on .card-sound__txt { display: none; }
 .reel-cat__track .reel-phone, .wshow__track .reel-phone {
   flex: 0 0 calc((100% - 3 * var(--gap)) / 4); width: auto; aspect-ratio: auto; transform: none; scroll-snap-align: start;
   position: relative; isolation: isolate;

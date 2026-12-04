@@ -29,7 +29,7 @@ const vio = new IntersectionObserver((entries) => entries.forEach((e) => {
 }), { threshold: 0.3 });
 vids.forEach((v) => {
   vio.observe(v);
-  if (v.closest(".m-player, .m-var__media")) return; // these have their own controls
+  if (v.closest(".m-player, .m-var__media, [data-click-next]")) return; // own controls (click-for-next rows: a click moves the row)
   v.style.cursor = "pointer";
   v.addEventListener("click", () => {
     if (v.paused) { delete v.dataset.userPaused; v.play().catch(() => {}); } else { v.dataset.userPaused = "1"; v.pause(); }
@@ -182,6 +182,52 @@ if (reelEls.length) {
   document.addEventListener("visibilitychange", () => { if (document.hidden && current) stop(current); });
 }
 
+/* ---------------------------------------------------------------- Recent work: sound
+   Videos in the click-for-next rows play silently while on screen. The sound pill on a card turns its
+   sound on (any other card goes quiet) or off again. While a row has sound on, clicking for the next
+   card takes the sound along: the new front card starts from the beginning, with sound. A sounding
+   video that leaves the screen goes quiet. */
+let cardSounding = null; // { btn, v, row }
+const setSoundBtn = (btn, on) => {
+  btn.classList.toggle("is-on", on);
+  btn.setAttribute("aria-pressed", String(on));
+  btn.setAttribute("aria-label", btn.getAttribute("aria-label").replace(/^Turn sound (on|off)/, `Turn sound ${on ? "off" : "on"}`));
+};
+const cardQuiet = () => {
+  if (!cardSounding) return;
+  cardSounding.v.muted = true;
+  setSoundBtn(cardSounding.btn, false);
+  cardSounding = null;
+};
+// Must run inside the click itself: browsers (iPhone Safari above all) only allow sound from a tap or click.
+const cardLoud = (btn, restart) => {
+  if (cardSounding && cardSounding.btn === btn) return;
+  cardQuiet();
+  const v = $("video", btn.parentElement);
+  if (restart) { try { v.currentTime = 0; } catch {} }
+  v.muted = false;
+  try { v.volume = 1; } catch {}
+  const me = { btn, v, row: btn.closest("[data-reel-row]") };
+  cardSounding = me;
+  setSoundBtn(btn, true);
+  v.play().catch(() => { if (cardSounding === me) cardQuiet(); });
+};
+const cardSoundBtns = $$("[data-card-sound]");
+if (cardSoundBtns.length) {
+  const hint = window.matchMedia("(hover: hover) and (pointer: fine)").matches ? "Click for sound" : "Tap for sound";
+  const soundIO = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (!e.isIntersecting && cardSounding && cardSounding.v === e.target) cardQuiet();
+  }), { threshold: 0.3 });
+  cardSoundBtns.forEach((btn) => {
+    $(".card-sound__txt", btn).textContent = hint;
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation(); // the pill never moves the row
+      if (cardSounding && cardSounding.btn === btn) cardQuiet(); else cardLoud(btn, false);
+    });
+    soundIO.observe($("video", btn.parentElement));
+  });
+}
+
 /* ---------------------------------------------------------------- reels by category: drag to scroll
    Every row scrolls sideways on its own. Trackpad swipes, touch swipes, Shift + mouse wheel and the
    arrow keys (when a row has focus) use the browser's own smooth scrolling and card snapping. With a
@@ -249,6 +295,12 @@ $$("[data-reel-row]").forEach((row) => {
       const pts = snapPoints(), x = track.scrollLeft, i = [...track.children].indexOf(card);
       let target = pts[i] > x + 4 ? pts[i] : (pts.slice(i + 1).find((p) => p > x + 4) ?? maxScroll());
       if (target <= x + 4) target = 0; // already at the end: back to the first card
+      // sound on in this row: it moves to the card that comes to the front, from its start
+      if (cardSounding && cardSounding.row === row) {
+        const front = [...track.children][Math.max(0, pts.findIndex((p) => p >= target - 4))];
+        const btn = front && $("[data-card-sound]", front);
+        if (btn) cardLoud(btn, true); else cardQuiet();
+      }
       track.classList.add("is-free"); // no snapping while the glide runs (release() turns it back on)
       glideTo(target);
     });

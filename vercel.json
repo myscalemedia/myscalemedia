@@ -63,6 +63,86 @@
       "source": "/services/web-development/:page*",
       "destination": "/services/web-development.html",
       "permanent": true
+    },
+    {
+      "source": "/pages/about:rest*",
+      "destination": "/about.html",
+      "permanent": true
+    },
+    {
+      "source": "/pages/contact:rest*",
+      "destination": "/quote.html",
+      "permanent": true
+    },
+    {
+      "source": "/pages/:page*",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/products/:page*",
+      "destination": "/services.html",
+      "permanent": true
+    },
+    {
+      "source": "/collections/:page*",
+      "destination": "/services.html",
+      "permanent": true
+    },
+    {
+      "source": "/cart/:rest*",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/checkout/:rest*",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/checkouts/:rest*",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/account/:rest*",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/blogs/:rest*",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/policies/:rest*",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/search/:rest*",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/cart",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/checkout",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/account",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/search",
+      "destination": "/",
+      "permanent": true
     }
   ],
   "headers": [

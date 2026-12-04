@@ -445,8 +445,16 @@ body.menu-open { overflow: hidden; }
 .no-js .viral .float { opacity: 1; translate: 0 0; }
 .f-eye { left: 20%; top: 6%; } .f-heart { right: 20%; top: 4%; } .f-likes { left: 6%; top: 30%; } .f-views { right: 6%; top: 26%; } .f-comment { left: 21%; top: 66%; } .f-share { right: 21%; top: 64%; }
 .stat-card { width: max-content; min-width: clamp(150px, 15vw, 210px); padding: 16px 16px 12px; border-radius: 22px; background: linear-gradient(150deg, rgba(255, 255, 255, 0.95), rgba(226, 242, 241, 0.9)); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 30px 60px -28px rgba(12, 14, 13, 0.35); color: #0c0e0d; rotate: var(--rot, 0deg); }
-.stat-card__k { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #3c3e3d; }
-.stat-card__k svg { width: 15px; height: 15px; color: var(--deep-teal); }
+.stat-card { position: relative; }
+/* short brand stripe on the top edge */
+.stat-card::before { content: ""; position: absolute; top: -1px; left: 18px; width: 38px; height: 3px; border-radius: 0 0 3px 3px; background: var(--grad-brand); }
+.stat-card__k { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: #3c3e3d; }
+/* icon in a brand-gradient badge with a soft pulse ring */
+.stat-card__ico { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--grad-brand); box-shadow: 0 8px 16px -8px rgba(9, 107, 109, 0.7); }
+.stat-card__ico::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid rgba(46, 216, 195, 0.6); animation: stat-pulse 2.6s var(--ease) infinite; }
+.stat-card__k .stat-card__ico svg { width: 14px; height: 14px; color: #fff; }
+@keyframes stat-pulse { from { transform: scale(0.85); opacity: 0.9; } to { transform: scale(1.45); opacity: 0; } }
+.stat-card__v .n-short { display: none; }
 .stat-card__v { font-family: var(--display); font-weight: 800; font-stretch: 112%; letter-spacing: -0.05em; font-size: clamp(28px, 2.6vw, 40px); line-height: 1.05; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat-card svg.spark { width: 100%; height: 44px; margin-top: 6px; color: var(--teal); overflow: visible; }
 .icon-tile { display: grid; place-items: center; width: clamp(48px, 4.6vw, 62px); aspect-ratio: 1; border-radius: 18px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 18px 40px -20px rgba(12, 14, 13, 0.35); color: var(--deep-teal); rotate: var(--rot, 0deg); }
@@ -941,12 +949,19 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
   .brands__label { max-width: none; text-align: center; }
   .hero__bottom { flex-direction: column; align-items: flex-start; }
   .awards td:nth-child(2), .awards th:nth-child(2) { display: none; }
-  .phone { width: clamp(180px, min(58vw, 29vh), 250px); }
+  /* phones: the stat cards become slim upright tiles in the space beside the phone, so the video stays clear */
+  .viral__stage { --pw: clamp(176px, min(55vw, 29vh), 250px); }
+  .phone { width: var(--pw); }
   .float.f-hide-sm { display: none; }
-  .f-views { right: 0; top: 1%; } .f-likes { left: 2%; top: 66%; } .f-heart { right: 4%; top: 56%; }
-  .stat-card { min-width: 146px; }
-  .stat-card__v { font-size: 25px; }
-  .f-views { right: 2%; }
+  .f-views { left: 6px; right: auto; top: 6%; } .f-likes { right: 6px; left: auto; top: 50%; } .f-heart { left: 16px; right: auto; top: 64%; }
+  .viral .stat-card { width: min(88px, calc((100vw - var(--pw)) / 2 - 14px)); min-width: 0; padding: 14px 6px 8px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; text-align: center; rotate: calc(var(--rot, 0deg) * 0.6); }
+  .viral .stat-card::before { left: 50%; translate: -50% 0; width: 30px; }
+  .viral .stat-card__k { flex-direction: column; gap: 7px; font-family: var(--mono); font-size: 9.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
+  .viral .stat-card__ico { width: 32px; height: 32px; }
+  .viral .stat-card__v { font-size: clamp(17px, 5.2vw, 21px); margin-top: 4px; }
+  .viral .stat-card__v .n-full { display: none; } .viral .stat-card__v .n-short { display: inline; }
+  .viral .stat-card svg.spark { height: 22px; margin-top: 4px; }
+  .viral .f-heart .icon-tile { width: 46px; border-radius: 15px; }
   .viral__count { display: none; }
   .phead .h1 { max-width: none; }
   .tabs { width: 100%; }
@@ -960,6 +975,7 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   .rv, .words .w, .manifesto__text .mw { opacity: 1 !important; filter: none !important; transform: none !important; }
+  .stat-card__ico::after { animation: none; opacity: 0; }
 }
 
 /* ==========================================================================

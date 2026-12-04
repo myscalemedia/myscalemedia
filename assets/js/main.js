@@ -222,22 +222,30 @@ if (viral) {
   window.addEventListener("resize", fitSwap);
 
   // Stat cards count to the active video's numbers (room is reserved for the largest, so nothing jumps).
+  // Each card holds the full number (big screens) and a short one like 1.2M (phones); CSS shows one of them.
   const shown = { likes: 0, views: 0 };
+  const compact = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1).replace(/\.0$/, "")}M` : v >= 1e5 ? `${Math.round(v / 1e3)}k` : v >= 1e3 ? `${(v / 1e3).toFixed(1).replace(/\.0$/, "")}k` : String(v));
+  const setNum = (el, v) => {
+    const full = $(".n-full", el), short = $(".n-short", el);
+    if (!full || !short) { el.textContent = v.toLocaleString("en-US"); return; }
+    full.textContent = v.toLocaleString("en-US");
+    short.textContent = compact(v);
+  };
   const animateNum = (el, key, to) => {
     const from = shown[key], t0 = performance.now();
     shown[key] = to;
     const tick = (t) => {
       const k = clamp((t - t0) / 900, 0, 1), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
-      el.textContent = v.toLocaleString("en-US");
+      setNum(el, v);
       if (k < 1 && shown[key] === to) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   };
   const reserve = () => [[likes, "likes"], [views, "views"]].forEach(([el, key]) => {
     if (!el) return;
-    const probe = el.cloneNode();
+    const probe = el.cloneNode(true);
     probe.style.cssText = "position:absolute;visibility:hidden;min-width:0;white-space:nowrap";
-    probe.textContent = Math.max(...data.map((d) => d[key] || 0)).toLocaleString("en-US");
+    setNum(probe, Math.max(...data.map((d) => d[key] || 0)));
     el.parentElement.appendChild(probe);
     el.style.minWidth = Math.ceil(probe.offsetWidth) + 2 + "px";
     probe.remove();

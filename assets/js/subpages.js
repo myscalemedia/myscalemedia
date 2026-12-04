@@ -186,7 +186,7 @@ if (reelEls.length) {
    Every row scrolls sideways on its own. Trackpad swipes, touch swipes, Shift + mouse wheel and the
    arrow keys (when a row has focus) use the browser's own smooth scrolling and card snapping. With a
    mouse you can also click and drag: the row follows the pointer, and on release it glides on with
-   the throw and settles on the nearest card. A drag never counts as a click on a video. */
+   the throw and settles on the nearest card. A drag never counts as a click on a video or card. */
 $$("[data-reel-row]").forEach((row) => {
   const track = $("[data-reel-track]", row);
   const bar = $(".reel-cat__scroll", row);
@@ -238,21 +238,20 @@ $$("[data-reel-row]").forEach((row) => {
   // A trackpad or touch scroll takes over from a glide straight away.
   ["wheel", "touchstart"].forEach((type) => track.addEventListener(type, () => { if (anim) release(); }, { passive: true }));
 
-  // Arrow buttons (rows that have them): glide one card back or forward; greyed out at either end.
-  const prev = $("[data-reel-prev]", row), next = $("[data-reel-next]", row);
-  if (prev && next) {
-    const step = (dir) => {
-      const x = track.scrollLeft, pts = [...new Set(snapPoints().map(Math.round))].sort((p, q) => p - q);
-      const target = dir > 0 ? (pts.find((p) => p > x + 4) ?? maxScroll()) : ([...pts].reverse().find((p) => p < x - 4) ?? 0);
+  // Click for the next one (rows marked data-click-next: Recent work, website showcase). Clicking the
+  // card at the front glides the row on by one card; clicking a card further along brings that card
+  // to the front; at the end of the row a click goes back to the first. The click that ends a drag
+  // never gets here (see the blocker below).
+  if (row.hasAttribute("data-click-next")) {
+    track.addEventListener("click", (e) => {
+      const card = e.target.closest(".reel-phone");
+      if (!card || row.hasAttribute("data-fits")) return;
+      const pts = snapPoints(), x = track.scrollLeft, i = [...track.children].indexOf(card);
+      let target = pts[i] > x + 4 ? pts[i] : (pts.slice(i + 1).find((p) => p > x + 4) ?? maxScroll());
+      if (target <= x + 4) target = 0; // already at the end: back to the first card
       track.classList.add("is-free"); // no snapping while the glide runs (release() turns it back on)
       glideTo(target);
-    };
-    prev.addEventListener("click", () => step(-1));
-    next.addEventListener("click", () => step(1));
-    const ends = () => { const max = maxScroll(); prev.disabled = track.scrollLeft <= 2; next.disabled = track.scrollLeft >= max - 2; };
-    track.addEventListener("scroll", ends, { passive: true });
-    new ResizeObserver(ends).observe(track);
-    ends();
+    });
   }
 
   let down = false, dragging = false, startX = 0, startScroll = 0, samples = [];

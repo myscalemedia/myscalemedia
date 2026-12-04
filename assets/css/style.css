@@ -1118,16 +1118,11 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 .reel-cat__scroll { --thumb: 30%; --p: 0; position: relative; flex: none; width: 88px; height: 3px; margin-bottom: 9px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .reel-cat__scroll b { position: absolute; top: 0; bottom: 0; left: calc(var(--p) * (100% - var(--thumb))); width: var(--thumb); border-radius: inherit; background: var(--accent); }
 .reel-cat[data-fits] .reel-cat__scroll { display: none; }
-/* Arrow buttons (website showcase rows only): previous / next card, next to the scroll line */
-.reel-cat__ctrl { display: flex; align-items: center; gap: 14px; flex: none; }
-.reel-cat__ctrl .reel-cat__scroll { margin-bottom: 0; }
-.reel-cat__nav { display: flex; gap: 8px; }
-.reel-cat__arrow { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); cursor: pointer; transition: background-color 0.25s, color 0.25s, border-color 0.25s, transform 0.35s var(--ease), opacity 0.25s; }
-.reel-cat__arrow svg { width: 18px; height: 18px; }
-.reel-cat__arrow:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); transform: scale(1.06); }
-.reel-cat__arrow:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
-.reel-cat__arrow:disabled { opacity: 0.35; cursor: default; }
-.reel-cat[data-fits] .reel-cat__nav { display: none; }
+/* Click-for-next rows (Recent work, website showcase; subpages.js): the cards show a pointer, since a
+   click brings the next one to the front. */
+@media (hover: hover) and (pointer: fine) {
+  .reel-cat[data-click-next]:not([data-fits]) .reel-cat__track .reel-phone { cursor: pointer; }
+}
 .reel-cat__track .reel-phone, .wshow__track .reel-phone {
   flex: 0 0 calc((100% - 3 * var(--gap)) / 4); width: auto; aspect-ratio: auto; transform: none; scroll-snap-align: start;
   position: relative; isolation: isolate;

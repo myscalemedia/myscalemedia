@@ -106,8 +106,14 @@ $$("[data-words]").forEach((el) => {
   walk(el, { i: 0 });
   el.classList.add("words");
 });
+// What is on screen when the page opens reveals about twice as fast ("quick"); the slower reveal stays for scrolling.
+const revealStart = performance.now();
 const io = new IntersectionObserver((entries) => {
-  entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    if (performance.now() - revealStart < 1200) e.target.classList.add("quick");
+    e.target.classList.add("in"); io.unobserve(e.target);
+  });
 }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
 $$(".rv, .words").forEach((el) => io.observe(el));
 

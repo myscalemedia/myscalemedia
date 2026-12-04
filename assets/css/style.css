@@ -255,6 +255,9 @@ body.menu-open { overflow: hidden; }
 .rv.in { opacity: 1; transform: none; filter: none; }
 .words .w { display: inline-block; opacity: 0; filter: blur(12px); transform: translateY(0.25em); transition: opacity 0.9s var(--ease), filter 0.9s var(--ease), transform 0.9s var(--ease); transition-delay: calc(var(--i) * 0.05s + var(--d, 0s)); }
 .words.in .w { opacity: 1; filter: none; transform: none; }
+/* on screen when the page opens (main.js adds .quick): the same reveal, about twice as fast */
+.rv.quick { transition-duration: 0.5s; transition-delay: calc(var(--d, 0s) * 0.5); }
+.words.quick .w { transition-duration: 0.5s; transition-delay: calc(var(--i) * 0.025s + var(--d, 0s) * 0.5); }
 .no-js .rv, .no-js .words .w { opacity: 1; filter: none; transform: none; }
 
 /* ---------------------------------------------------------------- page heads */

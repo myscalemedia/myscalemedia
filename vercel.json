@@ -38,6 +38,31 @@
       "source": "/team.html",
       "destination": "/about.html",
       "permanent": true
+    },
+    {
+      "source": "/services/graphic-design/:page*",
+      "destination": "/services/graphic-design.html",
+      "permanent": true
+    },
+    {
+      "source": "/services/digital-marketing/:page*",
+      "destination": "/services/digital-marketing.html",
+      "permanent": true
+    },
+    {
+      "source": "/services/meta-ads/:page*",
+      "destination": "/services/meta-ads.html",
+      "permanent": true
+    },
+    {
+      "source": "/services/social-media/:page*",
+      "destination": "/services/social-media.html",
+      "permanent": true
+    },
+    {
+      "source": "/services/web-development/:page*",
+      "destination": "/services/web-development.html",
+      "permanent": true
     }
   ],
   "headers": [

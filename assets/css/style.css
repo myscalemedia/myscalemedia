@@ -241,8 +241,10 @@ body.menu-open .menu-btn span:last-child { transform: translateY(-3.8px) rotate(
 body.menu-open .mmenu { clip-path: inset(0 0 0 0); }
 body.menu-open { overflow: hidden; }
 .mmenu__links { display: grid; gap: 2px; }
-.mmenu__link { display: flex; align-items: baseline; gap: 14px; font-family: var(--display); font-weight: 800; font-stretch: 125%; letter-spacing: -0.065em; font-size: clamp(2.3rem, 10vw, 4.4rem); line-height: 1.04; }
-.mmenu__link small { font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em; color: var(--mute); font-weight: 400; }
+/* a dot before each link (the current page's dot in the accent colour) */
+.mmenu__link { display: flex; align-items: center; gap: 14px; padding: 7px 0; font-family: var(--display); font-weight: 800; font-stretch: 125%; letter-spacing: -0.05em; font-size: clamp(1.55rem, 7.2vw, 2.5rem); line-height: 1.12; }
+.mmenu__link::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--mute); opacity: 0.45; transition: background-color 0.3s, opacity 0.3s; }
+.mmenu__link[aria-current="page"]::before, .mmenu__link:hover::before { background: var(--accent); opacity: 1; }
 .mmenu__sub { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
 .mmenu__foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--mute); flex-wrap: wrap; }
 .mmenu__contact { display: grid; gap: 4px; flex-basis: 100%; }
@@ -654,7 +656,8 @@ body.menu-open { overflow: hidden; }
 .formats span { padding: 12px 18px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 500; font-size: 15px; transition: background-color 0.25s, color 0.25s; }
 .formats span:hover { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 5vw, 80px); align-items: center; }
-.others { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.others { --cols: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.others > .other { flex: 0 0 calc((100% - (var(--cols) - 1) * 12px) / var(--cols)); min-width: 0; }
 .other { display: flex; flex-direction: column; gap: 14px; padding: 12px 12px 16px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); transition: transform 0.4s var(--ease), background-color 0.3s; }
 .other:hover { transform: translateY(-5px); background: var(--surface-2); }
 .other__img { aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: #0b0c0c; }
@@ -818,6 +821,8 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 .stepper span { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 13.5px; color: var(--mute); }
 .stepper span b { width: 24px; height: 24px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; font-family: var(--mono); font-size: 11px; color: var(--ink); }
 .stepper span.on { color: var(--ink); border-color: var(--accent); }
+.stepper i { font-style: normal; }
+.stepper__short { display: none; }
 .stepper span.on b, .stepper span.done b { background: var(--accent); color: var(--accent-ink); }
 .qstep[hidden] { display: none; }
 .qstep h3 { font-family: var(--display); font-weight: 700; font-stretch: 112%; letter-spacing: -0.05em; font-size: clamp(1.4rem, 1rem + 1vw, 1.9rem); margin-bottom: 18px; }
@@ -884,7 +889,7 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 @media (max-width: 1100px) {
   .footer__cols { grid-template-columns: 1fr 1fr 1fr; }
   .footer__cols > :first-child { grid-column: 1 / -1; }
-  .others { grid-template-columns: repeat(3, 1fr); }
+  .others { --cols: 3; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .steps { grid-template-columns: repeat(2, 1fr); }
   .drop--mega { width: 560px; }
@@ -905,7 +910,7 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
   .faces { grid-template-columns: repeat(2, 1fr); }
   .srow { grid-template-columns: 1fr; gap: 14px; }
   .srow__num { padding-top: 0; }
-  .srow__img { order: -1; max-width: 340px; transform: none; }
+  .srow__img { order: -1; width: 100%; aspect-ratio: 16 / 10; transform: none; }
   .srow__arrow { opacity: 1; transform: none; }
   .opts { grid-template-columns: repeat(2, 1fr); }
   .cal { grid-template-columns: 1fr; }
@@ -927,7 +932,7 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
   .fgrid { grid-template-columns: 1fr; }
   .ab-team { grid-template-columns: 1fr 1fr; }
   .ab-team > :last-child { grid-column: 1 / -1; max-width: 50%; justify-self: center; width: 100%; }
-  .others { grid-template-columns: 1fr 1fr; }
+  .others { --cols: 2; }
   .footer__cols { grid-template-columns: 1fr 1fr; }
   .brands { flex-direction: column; align-items: stretch; gap: 18px; }
   .brands__label { max-width: none; text-align: center; }
@@ -942,6 +947,10 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
   .viral__count { display: none; }
   .phead .h1 { max-width: none; }
   .tabs { width: 100%; }
+  .stepper { gap: 6px; }
+  .stepper span { height: 32px; gap: 6px; padding: 0 11px 0 5px; font-size: 12.5px; }
+  .stepper span b { width: 22px; height: 22px; font-size: 10.5px; }
+  .card:not(.step) h3 { margin-top: 28px; }
   .tabs button { flex: 1; padding: 0 10px; }
   .mission__badge { width: 52px; height: 52px; top: -22px; }
 }
@@ -1727,3 +1736,6 @@ main { animation: page-in 0.7s var(--ease) both; }
   .rwall--fixed .rc--mini .rc__photo { width: 34px; height: 34px; }
   .rwall--fixed .rc--mini .rphoto--initials { font-size: 12px; }
 }
+
+/* very narrow phones: the quote stepper says "Details" so all three steps fit on one line */
+@media (max-width: 400px) { .stepper__long { display: none; } .stepper__short { display: inline; } }

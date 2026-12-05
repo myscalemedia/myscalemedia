@@ -70,6 +70,11 @@
       "permanent": true
     },
     {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
       "source": "/pages/about:rest*",
       "destination": "/about.html",
       "permanent": true

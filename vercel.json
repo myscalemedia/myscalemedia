@@ -25,6 +25,11 @@
       "permanent": true
     },
     {
+      "source": "/services/video-editing/colour-grading.html",
+      "destination": "/services/video-editing/color-grading.html",
+      "permanent": true
+    },
+    {
       "source": "/work.html",
       "destination": "/services.html",
       "permanent": true

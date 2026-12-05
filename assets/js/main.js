@@ -46,7 +46,7 @@ document.addEventListener("click", (e) => {
   if (lenis) lenis.scrollTo(el, { offset: -90 }); else el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
 });
 
-/* ---------------------------------------------------------------- nav: wide at the top, compact centred pill once scrolled; mobile menu */
+/* ---------------------------------------------------------------- nav: wide at the top, compact centered pill once scrolled; mobile menu */
 const nav = $(".nav");
 const NAV_COMPACT_AT = 80; // px scrolled before the bar turns into the pill
 const setNavCompact = () => nav?.classList.toggle("is-compact", window.scrollY > NAV_COMPACT_AT && !document.body.classList.contains("menu-open"));
@@ -98,6 +98,7 @@ $$("[data-words]").forEach((el) => {
         });
         c.replaceWith(frag);
       } else if (c.nodeType === 1 && !c.classList.contains("w")) {
+        if (c.matches(".sr-only")) return; // hidden words for search engines / screen readers: not animated
         if (c.matches("mark, .scramble, em, .serif")) { c.classList.add("w"); c.style.setProperty("--i", state.i++); }
         else walk(c, state);
       }
@@ -412,7 +413,7 @@ const feed = $("[data-feed]");
 if (feed) {
   const posts = $$(".post", feed), dots = $$(".dots button"), n = posts.length;
   const vids = posts.map((p) => $("video", p));
-  // sound: the card playing with sound (-1 = none). Only the centre card can have it, and only after a click.
+  // sound: the card playing with sound (-1 = none). Only the center card can have it, and only after a click.
   let active = Math.floor(posts.length / 2), inView = false, sound = -1;
   const soundOff = () => {
     if (sound < 0) return;
@@ -421,8 +422,8 @@ if (feed) {
     posts[sound].classList.remove("is-sound");
     sound = -1;
   };
-  // Play the videos near the centre (silently) while the feed is on screen; pause everything else.
-  // a post's place relative to the centre card, the short way round the ring (-n/2 ... n/2)
+  // Play the videos near the center (silently) while the feed is on screen; pause everything else.
+  // a post's place relative to the center card, the short way round the ring (-n/2 ... n/2)
   const off = (i) => { let o = i - active; if (o > n / 2) o -= n; else if (o < -n / 2) o += n; return o; };
   const syncVideos = () => vids.forEach((v, i) => {
     if (!v) return;
@@ -449,7 +450,7 @@ if (feed) {
   };
   const go = (i) => { active = ((i % n) + n) % n; if (sound !== active) soundOff(); render(); };
   dots.forEach((d, i) => d.addEventListener("click", () => go(i)));
-  // Centre card: a click plays it from the start with sound; another click turns the sound off again.
+  // Center card: a click plays it from the start with sound; another click turns the sound off again.
   const toggleSound = (i) => {
     const v = vids[i];
     if (!v) return;

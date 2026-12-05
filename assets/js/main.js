@@ -668,8 +668,16 @@ $$("form[data-form]").forEach((form) => {
       const s = $(".form__status", form); s.className = "form__status err"; s.textContent = "Please pick a date and time first."; return;
     }
     if (!validate(form)) return;
-    submitForm(form, () => showSuccess(form));
+    submitForm(form, () => { showSuccess(form); track("generate_lead", { form_name: form.dataset.form || "" }); });
   });
+});
+
+/* Google Analytics events (the tag is in each page's <head>, live domain only; window.gtag is missing elsewhere).
+   Never send anything a visitor typed: only which form or which kind of link. */
+function track(name, params) { try { window.gtag?.("event", name, params); } catch {} }
+document.addEventListener("click", (e) => {
+  const link = e.target.closest?.('a[href^="https://wa.me/"], a[href^="mailto:"]');
+  if (link) track("contact_click", { method: link.href.startsWith("mailto:") ? "email" : "whatsapp" });
 });
 
 /* quote stepper */

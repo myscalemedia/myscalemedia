@@ -1764,3 +1764,14 @@ main { animation: page-in 0.7s var(--ease) both; }
 
 /* very narrow phones: the quote stepper says "Details" so all three steps fit on one line */
 @media (max-width: 400px) { .stepper__long { display: none; } .stepper__short { display: inline; } }
+
+/* privacy policy text, and the policy link in the quote form's consent line */
+.legal { max-width: 72ch; }
+.legal h2 { font-family: var(--display); font-weight: 700; font-size: clamp(1.2rem, 1rem + 0.6vw, 1.55rem); letter-spacing: -0.03em; line-height: 1.2; margin: 44px 0 12px; }
+.legal h2:first-child { margin-top: 0; }
+.legal p, .legal li { color: var(--mute); line-height: 1.7; }
+.legal p + p, .legal ul + p, .legal p + ul { margin-top: 12px; }
+.legal ul { padding-left: 1.2em; list-style: disc; }
+.legal li + li { margin-top: 6px; }
+.legal strong { color: var(--ink); font-weight: 600; }
+.legal a, .check a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }

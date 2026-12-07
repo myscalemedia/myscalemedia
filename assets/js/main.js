@@ -481,9 +481,9 @@ if (feed) {
   if (!reduceMotion) {
     // no automatic move while a card is playing with sound
     const next = () => { if (sound < 0) go(active + 1); };
-    let timer = setInterval(next, 5000);
+    let timer = setInterval(next, 7500);
     feed.addEventListener("pointerenter", () => clearInterval(timer));
-    feed.addEventListener("pointerleave", () => { clearInterval(timer); timer = setInterval(next, 5000); });
+    feed.addEventListener("pointerleave", () => { clearInterval(timer); timer = setInterval(next, 7500); });
   }
 }
 
@@ -823,9 +823,9 @@ $$(".wshow").forEach((w) => {
 });
 
 /* ---------------------------------------------------------------- home hero: 4 slides
-   Next slide every 5 s, looping. A horizontal trackpad / mouse scroll inside the hero (only when it is
+   Next slide every 7.5 s (long enough to read the text), looping. A horizontal trackpad / mouse scroll inside the hero (only when it is
    more sideways than up-down, so page scrolling is never blocked) or a left/right swipe changes slide;
-   any manual change restarts the 5 s timer. Paused while the tab is hidden. */
+   any manual change restarts the timer. Paused while the tab is hidden. */
 const heroBox = $("[data-hero-slides]");
 if (heroBox) {
   const slides = $$(".hero__slide", heroBox), bgs = $$(".hero__bg", heroBox), n = slides.length;
@@ -852,7 +852,7 @@ if (heroBox) {
     playBg();
   };
   playBg();
-  const start = () => { clearInterval(timer); if (n > 1 && !document.hidden) timer = setInterval(() => show(cur + 1), 5000); };
+  const start = () => { clearInterval(timer); if (n > 1 && !document.hidden) timer = setInterval(() => show(cur + 1), 7500); };
   const go = (dir) => { show(cur + dir); start(); };
   start();
   document.addEventListener("visibilitychange", () => { if (document.hidden) { clearInterval(timer); bgs.forEach((bg) => bg.tagName === "VIDEO" && bg.pause()); } else { start(); playBg(); } });

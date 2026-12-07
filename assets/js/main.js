@@ -425,9 +425,17 @@ if (feed) {
   // Play the videos near the center (silently) while the feed is on screen; pause everything else.
   // a post's place relative to the center card, the short way round the ring (-n/2 ... n/2)
   const off = (i) => { let o = i - active; if (o > n / 2) o -= n; else if (o < -n / 2) o += n; return o; };
+  // Loading speed: the center video loads and starts first, on its own. The cards beside it only start once it is
+  // playing, so they never compete with it for the connection. Phones play one card on each side (two on wide
+  // screens); on a slow connection or with Data Saver only the center card plays.
+  const conn = navigator.connection;
+  const slowNet = !!conn && (conn.saveData || /(^|-)2g|3g/.test(conn.effectiveType || ""));
+  const centerReady = () => { const v = vids[active]; return !v || v.readyState >= 3; }; // enough of it loaded to play on
+  vids.forEach((v) => v && ["canplay", "playing"].forEach((t) => v.addEventListener(t, () => { if (v === vids[active]) setTimeout(syncVideos, 300); })));
   const syncVideos = () => vids.forEach((v, i) => {
     if (!v) return;
-    const near = Math.abs(off(i)) <= 2;
+    const reach = slowNet || !centerReady() ? 0 : window.innerWidth < 680 ? 1 : 2;
+    const near = Math.abs(off(i)) <= reach;
     const play = inView && ((near && !reduceMotion) || i === sound);
     if (play && v.paused) v.play().catch(() => {});
     else if (!play && !v.paused) v.pause();

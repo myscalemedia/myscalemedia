@@ -227,6 +227,9 @@ function init() {
     window.msm?.hideFallback?.(statusEl);
     // Nothing could be saved or emailed: say so, and offer the same details on WhatsApp (main.js makes the button).
     const offerWhatsApp = (msg) => { status(msg || SEND_FAILED, "err"); window.msm?.whatsappFallback?.(statusEl, emailFields(fd, "")); };
+    const backup = (ref) => window.msm?.sendBackup?.(emailFields(fd, ref)) || Promise.resolve(false);
+    // The server couldn't deliver it: try the backup email (main.js) before showing the WhatsApp button.
+    const rescue = async (msg) => { const ref = newRef(); if (await backup(ref)) return finish(ref); offerWhatsApp(msg); };
     try {
       const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 35000);
       let res = null;
@@ -234,7 +237,11 @@ function init() {
       catch (err) { if (ctrl.signal.aborted) throw err; res = null; }
       finally { clearTimeout(timer); }
       const data = res && (res.headers.get("content-type") || "").includes("application/json") ? await res.json().catch(() => null) : null;
-      if (data?.ok) return finish(data.ref || newRef(), data.confirm === true);
+      if (data?.ok) { // saved; if the email didn't go out (yet), the backup sends it too
+        const ref = data.ref || newRef();
+        if (data.emailed === false) backup(ref);
+        return finish(ref, data.confirm === true);
+      }
       if (data && res.status === 409 && KIND === "meeting") { // someone booked this time a moment ago
         booked.add(+selected); selected = null; form.elements.slot_iso.value = "";
         renderDays(); show(0, -1); slotError(data.message || "That time was just booked. Please pick another one.");
@@ -245,18 +252,19 @@ function init() {
         renderDays(); show(0, -1); slotError(data.errors.slot);
         return status("");
       }
-      if (!res || data?.fallback || res.status >= 500) return offerWhatsApp(data?.message);
+      if (!res || data?.fallback || res.status >= 500) return await rescue(data?.message);
       if (data) { const moved = showServerErrors(data.errors); return status(moved ? "" : data.message || SEND_FAILED, moved ? "" : "err"); }
-      if (res.status !== 404 && res.status !== 405) return offerWhatsApp();
-      // No form server here (a static host): hand it to FormSubmit directly, like main.js does.
-      const inbox = window.msm?.formInbox;
-      if (!inbox) return status(SEND_FAILED, "err");
+      if (res.status !== 404 && res.status !== 405) return await rescue();
+      // No form server here (a static host): the backup email, else FormSubmit directly, like main.js does.
       const ref = newRef();
+      if (await backup(ref)) return finish(ref);
+      const inbox = window.msm?.formInbox;
+      if (!inbox) return offerWhatsApp();
       postToFormSubmit(inbox, emailFields(fd, ref));
       finish(ref);
     } catch (err) {
       console.error("[flow]", err);
-      offerWhatsApp(); // no answer in time (the server may have it already: don't send it twice)
+      await rescue(); // no answer in time (the server may have it already; a second email beats a lost request)
     } finally { btn.disabled = false; btn.classList.remove("is-loading"); }
   });
 

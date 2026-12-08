@@ -723,12 +723,31 @@ const NOT_PROVIDED = "Not provided";
 const SEND_FAILED = "Sorry, this couldn't be sent right now. Please try again in a minute, or message us on WhatsApp.";
 const WA_NUMBER = "923093995616";
 
+const fieldLabel = (k) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()).replace(/whatsapp/gi, "WhatsApp");
+
+// Backup email: Web3Forms (web3forms.com, free), sent from the visitor's browser when the server couldn't email the
+// details (its free plan only accepts browser requests). The access key is public by design: it can only send to
+// the inbox it was created for, so it is safe in this file. Empty = no backup, and the WhatsApp button shows instead.
+const W3F_KEY = "614101f1-f9e7-4c97-b672-54aaea9707e9";
+async function sendBackup(fields) {
+  if (!W3F_KEY) return false;
+  const body = { access_key: W3F_KEY, subject: fields._subject || "New website form", from_name: "My Scale Media website", replyto: fields._replyto || "" };
+  for (const [k, v] of Object.entries(fields)) if (!k.startsWith("_") && !/^chat[ _]on/i.test(k) && v) body[fieldLabel(k)] = v;
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const res = await fetch("https://api.web3forms.com/submit", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), signal: ctrl.signal, keepalive: true });
+    const data = await res.json().catch(() => null);
+    return res.ok && data?.success === true;
+  } catch { return false; }
+  finally { clearTimeout(timer); }
+}
+window.msm.sendBackup = sendBackup; // onboard.js uses it too
+
 // When a form can't be delivered (the server saved nothing and no email went out, or the connection failed), the
 // visitor gets a button that opens WhatsApp with the same details already typed in, so no request is lost.
 function whatsappFallback(statusEl, rows) {
   if (!statusEl) return;
-  const label = (k) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()).replace(/whatsapp/gi, "WhatsApp");
-  const lines = Object.entries(rows).filter(([k, v]) => !k.startsWith("_") && !/^chat[ _]on/i.test(k) && v && v !== NOT_PROVIDED).map(([k, v]) => `${label(k)}: ${v}`);
+  const lines = Object.entries(rows).filter(([k, v]) => !k.startsWith("_") && !/^chat[ _]on/i.test(k) && v && v !== NOT_PROVIDED).map(([k, v]) => `${fieldLabel(k)}: ${v}`);
   let text = ["Hi My Scale Media, I tried to send this from your website:", "", ...lines].join("\n");
   if (text.length > 1800) text = text.slice(0, 1800) + "…";
   let a = statusEl.parentElement.querySelector(".form__fallback");
@@ -828,7 +847,11 @@ async function submitForm(form, onDone) {
   btn?.setAttribute("disabled", "");
   hideFallback(status);
   if (status) { status.className = "form__status"; status.textContent = "Sending…"; }
-  const offerWhatsApp = (msg) => { fail(msg || SEND_FAILED); whatsappFallback(status, emailFields(form, fd)); };
+  const fields = emailFields(form, fd);
+  const offerWhatsApp = (msg) => { fail(msg || SEND_FAILED); whatsappFallback(status, fields); };
+  // The server couldn't deliver it: try the backup email before showing the WhatsApp button. (After a timeout the
+  // server may have it already; a second email is better than a lost request.)
+  const rescue = async (msg) => { if (await sendBackup(fields)) return onDone(); offerWhatsApp(msg); };
   try {
     let res = null, timedOut = false;
     const ctrl = new AbortController();
@@ -836,19 +859,19 @@ async function submitForm(form, onDone) {
     try { res = await fetch(API, { method: "POST", body: fd, headers: { Accept: "application/json" }, signal: ctrl.signal }); }
     catch { res = null; }
     finally { clearTimeout(timer); }
-    if (timedOut || !res) return offerWhatsApp(); // no answer (the server may have it already: don't send it twice)
+    if (timedOut || !res) return await rescue();
     const isJson = (res.headers.get("content-type") || "").includes("application/json");
     const data = isJson ? await res.json().catch(() => null) : null;
-    if (data?.ok) return onDone();
-    if (data?.fallback || res.status >= 500) return offerWhatsApp(data?.message); // nothing could be saved or emailed
+    if (data?.ok) { if (data.emailed === false) sendBackup(fields); return onDone(); } // saved, but the email didn't go out (yet)
+    if (data?.fallback || res.status >= 500) return await rescue(data?.message); // nothing could be saved or emailed
     if (data) return fail(Object.values(data.errors || {})[0] || data.message || SEND_FAILED); // e.g. a field the server didn't accept
-    if (res.status !== 404 && res.status !== 405) return offerWhatsApp();
-    // No form server here (static hosting, or PHP missing): hand it to FormSubmit directly.
-    postToFormSubmit(emailFields(form, fd));
+    if (res.status !== 404 && res.status !== 405) return await rescue();
+    // No form server here (static hosting, or PHP missing): the backup email, else FormSubmit directly.
+    if (!(await sendBackup(fields))) postToFormSubmit(fields);
     onDone();
   } catch (err) {
     console.error("[forms]", err);
-    offerWhatsApp();
+    await rescue();
   } finally { btn?.removeAttribute("disabled"); }
 }
 

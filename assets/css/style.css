@@ -688,6 +688,13 @@ body.menu-open { overflow: hidden; }
 .lightbox__close { position: absolute; top: 20px; right: 20px; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
 .lightbox__close svg { width: 18px; height: 18px; }
 .lightbox__cap { position: absolute; bottom: 24px; left: 50%; translate: -50% 0; color: #eee; font-size: 14px; }
+/* pricing page: full price-list images (tap opens the lightbox) */
+.plist { gap: clamp(16px, 2vw, 24px); }
+.plist__item { margin: 0; border-radius: var(--r-md); overflow: hidden; cursor: zoom-in; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.plist__item img { display: block; width: 100%; height: auto; transition: transform 0.9s var(--ease); }
+.plist__item:hover img { transform: scale(1.03); }
+.plist__item figcaption { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-top: 1px solid var(--line); background: var(--surface); font-size: 14.5px; font-weight: 500; }
+.plist__item figcaption::after { content: "View full size"; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.6; }
 
 /* ---------------------------------------------------------------- about (About reference) */
 .ab-hero { padding: calc(var(--nav-h) + clamp(80px, 10vw, 140px)) 0 clamp(40px, 5vw, 64px); }
@@ -1786,3 +1793,36 @@ main { animation: page-in 0.7s var(--ease) both; }
 .price__cta { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
 .price .price__cta .btn { margin-top: 0; }
 .price__more { font-size: 14.5px; font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* ---------------------------------------------------------------- endless rows: paused while off screen
+   main.js adds .is-off while a moving row is out of view, so nobody's device redraws it for nothing. */
+.wshow.is-off .wshow__track, .marquee.is-off .marquee__track, .brands.is-off .brands__track { animation-play-state: paused; }
+
+/* ---------------------------------------------------------------- touch devices (iPhone, iPad, Android): speed
+   Safari on an iPhone has a fraction of a laptop's graphics power and memory, and it redraws every blur on every
+   frame. This block keeps the same look but draws it without the costly effects (computers are unchanged):
+   - reveals fade and slide in without the blur (every heading word was its own blurred layer)
+   - glow blobs are soft gradients instead of 70-90px blur filters
+   - small labels and buttons over playing videos use a tint instead of frosted glass (glass over a video is
+     re-blurred for every video frame); the compact nav pill keeps its glass
+   - the page shows at once instead of fading in (the page transition already fades it in) */
+@media (hover: none) and (pointer: coarse) {
+  .rv, .words .w { filter: none; transition-property: opacity, transform; }
+  .manifesto__text .mw { filter: none; transition: opacity 0.4s; }
+  .viral__swap span { filter: none; transition: opacity 0.5s var(--ease), transform 0.6s var(--ease); }
+  .viral__swap span:not(.on) { filter: none; }
+  .glow-bg::before, .glow-bg::after { filter: none; width: 80vw; height: 80vw; }
+  .glow-bg::before { right: -27vw; top: -25vw; background: radial-gradient(closest-side, var(--accent), transparent); }
+  .glow-bg::after { right: -3vw; top: -7vw; background: radial-gradient(closest-side, var(--teal), transparent); }
+  .cta__panel::before, .cta__panel::after, .viral__glow { filter: none; }
+  .nav { transition: width 0.6s var(--ease), background-color 0.45s, border-color 0.45s, box-shadow 0.45s; }
+  .nav:not(.is-compact) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .btn--glass { --btn-bg: rgba(255, 255, 255, 0.16); }
+  .btn--glass, .reel__cat, .reel__sound, .wall__label, .masonry figcaption, .team-hero-img .badge, .face__label,
+  .sp-top--light .sp-back, .sp-back--light, .sp-chip, .card-sound, .reel-mute, .reel-badge, .m-var__hook,
+  .m-ba__label, .m-kin__lower, .rvid__pill, .cta__box { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .reel__cat { background: rgba(12, 14, 13, 0.36); }
+  main { animation: none; }
+  ::view-transition-old(root) { animation-duration: 0.2s; }
+  ::view-transition-new(root) { animation-duration: 0.3s; }
+}

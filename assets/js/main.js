@@ -8,9 +8,43 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const finePointer = window.matchMedia("(pointer: fine)").matches;
+// Phones and tablets (iPhone, iPad, Android): no hover, a finger for a pointer. Safari on an iPhone has far less
+// GPU power and memory than a laptop, so a few costly extras are skipped there (search "touch" below, and the
+// "touch devices" block at the end of style.css). Desktop keeps every effect.
+const touch = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+const conn = navigator.connection;
+const slowNet = !!conn && (conn.saveData || /(^|-)2g|3g/.test(conn.effectiveType || ""));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const root = document.documentElement;
 root.classList.remove("no-js");
+
+/* ---------------------------------------------------------------- scroll + resize work, once per frame
+   Every scroll effect runs from one listener, at most once per screen refresh, instead of each effect reacting
+   to every scroll event on its own. Width-only work (measuring the nav, the carousels) ignores the resize events
+   an iPhone sends while its address bar shrinks and grows during scrolling (only the height changes then). */
+const scrollJobs = [];
+let scrollQueued = false;
+const runScrollJobs = () => { scrollQueued = false; scrollJobs.forEach((job) => job()); };
+const queueScroll = () => { if (!scrollQueued) { scrollQueued = true; requestAnimationFrame(runScrollJobs); } };
+const onScroll = (job) => scrollJobs.push(job);
+window.addEventListener("scroll", queueScroll, { passive: true });
+window.addEventListener("resize", queueScroll);
+const widthJobs = [];
+let lastWidth = window.innerWidth, widthQueued = 0;
+const onWidthChange = (job) => widthJobs.push(job);
+window.addEventListener("resize", () => {
+  if (window.innerWidth === lastWidth) return;
+  lastWidth = window.innerWidth;
+  cancelAnimationFrame(widthQueued);
+  widthQueued = requestAnimationFrame(() => widthJobs.forEach((job) => job()));
+});
+// near(el): its .on is true while el is within `margin` of the screen, so effects far off screen skip their work.
+// onEnter runs each time it comes near, to catch up on scrolling that happened while it was skipped.
+const near = (el, onEnter, margin = "100% 0px") => {
+  const state = { on: true };
+  new IntersectionObserver(([e]) => { state.on = e.isIntersecting; if (state.on) onEnter?.(); }, { rootMargin: margin }).observe(el);
+  return state;
+};
 
 /* ---------------------------------------------------------------- theme */
 const themeBtns = $$("[data-theme-toggle]");
@@ -30,7 +64,9 @@ $$("[data-year]").forEach((el) => (el.textContent = String(new Date().getFullYea
 /* ---------------------------------------------------------------- smooth scroll */
 let lenis = null;
 function initLenis() {
-  if (reduceMotion || typeof window.Lenis !== "function") return;
+  // Phones and tablets keep the browser's own scrolling: Lenis leaves finger scrolling alone anyway, but it would
+  // still run a loop on every frame for as long as the page is open.
+  if (reduceMotion || touch || typeof window.Lenis !== "function") return;
   lenis = new window.Lenis({ duration: 1.1, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
   const raf = (time) => { lenis.raf(time); requestAnimationFrame(raf); };
   requestAnimationFrame(raf);
@@ -43,7 +79,8 @@ document.addEventListener("click", (e) => {
   const el = document.querySelector(a.getAttribute("href"));
   if (!el) return;
   e.preventDefault();
-  if (lenis) lenis.scrollTo(el, { offset: -90 }); else el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+  if (lenis) lenis.scrollTo(el, { offset: -90 });
+  else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: reduceMotion ? "auto" : "smooth" });
 });
 
 /* ---------------------------------------------------------------- nav: wide at the top, compact centered pill once scrolled; mobile menu */
@@ -68,9 +105,8 @@ const measureNav = () => {
 measureNav();
 setNavCompact();
 document.fonts?.ready.then(measureNav);
-let navResize = 0;
-window.addEventListener("resize", () => { cancelAnimationFrame(navResize); navResize = requestAnimationFrame(measureNav); });
-window.addEventListener("scroll", setNavCompact, { passive: true });
+onWidthChange(measureNav);
+onScroll(setNavCompact);
 const menuBtn = $("[data-menu]");
 const setMenu = (open) => {
   document.body.classList.toggle("menu-open", open);
@@ -168,30 +204,43 @@ if (manifesto) {
     });
   };
   walk(manifesto);
+  let lit = -1;
   const update = () => {
     const r = manifesto.getBoundingClientRect(), vh = window.innerHeight;
     const k = clamp((vh * 0.85 - r.top) / (r.height + vh * 0.25), 0, 1);
     const n = Math.round(k * words.length * 1.05);
+    if (n === lit) return; // same words lit as last frame: nothing to change
+    lit = n;
     words.forEach((w, i) => w.classList.toggle("on", i < n));
   };
   if (reduceMotion) words.forEach((w) => w.classList.add("on"));
-  else { window.addEventListener("scroll", update, { passive: true }); update(); }
+  else { const vis = near(manifesto, update); onScroll(() => vis.on && update()); update(); }
 }
 
 /* ---------------------------------------------------------------- stacked service cards */
 const svcCards = $$(".svc");
 if (svcCards.length && !reduceMotion) {
+  // Each card's sticky top only changes with the layout, so it is measured once (and again if the width changes),
+  // not on every frame. All positions are read first, then all styles written, so no card forces a re-layout.
+  let tops = [];
+  const measure = () => { tops = svcCards.map((card) => parseFloat(getComputedStyle(card).top) || 0); };
   const update = () => {
-    svcCards.forEach((card, i) => {
+    const ih = window.innerHeight;
+    const ks = svcCards.map((card, i) => {
       const next = svcCards[i + 1];
-      if (!next) return;
-      const r = next.getBoundingClientRect(), top = parseFloat(getComputedStyle(card).top) || 0;
-      const k = clamp(1 - (r.top - top) / (window.innerHeight * 0.9), 0, 1);
-      card.style.transform = `scale(${1 - k * 0.05})`;
-      card.style.filter = `brightness(${1 - k * 0.12})`;
+      return next ? clamp(1 - (next.getBoundingClientRect().top - tops[i]) / (ih * 0.9), 0, 1) : -1;
+    });
+    ks.forEach((k, i) => {
+      if (k < 0) return;
+      svcCards[i].style.transform = `scale(${1 - k * 0.05})`;
+      // (phones: the card behind only shrinks; dimming it with a filter on every frame costs more than it shows)
+      if (!touch) svcCards[i].style.filter = `brightness(${1 - k * 0.12})`;
     });
   };
-  window.addEventListener("scroll", update, { passive: true });
+  measure();
+  onWidthChange(measure);
+  const vis = near(svcCards[0].parentElement, update);
+  onScroll(() => vis.on && update());
   update();
 }
 
@@ -220,7 +269,7 @@ if (viral) {
   // Heading word: the swap box takes the width of the word on show.
   const fitSwap = () => { if (current >= 0 && swaps[current]) swapWrap.style.width = Math.ceil(swaps[current].getBoundingClientRect().width) + "px"; };
   document.fonts?.ready.then(fitSwap);
-  window.addEventListener("resize", fitSwap);
+  onWidthChange(fitSwap);
 
   // Stat cards count to the active video's numbers (room is reserved for the largest, so nothing jumps).
   // Each card holds the full number (big screens) and a short one like 1.2M (phones); CSS shows one of them.
@@ -253,7 +302,7 @@ if (viral) {
   });
   reserve();
   document.fonts?.ready.then(reserve);
-  window.addEventListener("resize", reserve);
+  onWidthChange(reserve);
 
   const syncSound = () => {
     if (!soundBtn) return;
@@ -329,8 +378,9 @@ if (viral) {
     bars.forEach((b, k) => b.style.setProperty("--w", k < i ? "100%" : k === i ? `${(f * 100).toFixed(1)}%` : "0%"));
     progEl?.style.setProperty("--p", `${p * 100}%`);
   };
-  window.addEventListener("scroll", update, { passive: true });
-  window.addEventListener("resize", update);
+  // (resizes reach it too: the shared scroll listener also runs on resize, since the pinned height follows the screen)
+  const vis = near(viral, update);
+  onScroll(() => vis.on && update());
 
   // Tap / click on the video: pause or resume it. Speaker button: sound on / off.
   track?.addEventListener("click", () => {
@@ -402,9 +452,10 @@ $$("[data-drag]").forEach((wrap) => {
   // drift slowly on scroll for life
   if (!reduceMotion && wrap.hasAttribute("data-drift")) {
     let lastS = window.scrollY;
-    window.addEventListener("scroll", () => { const d = clamp(window.scrollY - lastS, -60, 60); lastS = window.scrollY; const r = wrap.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight && !down) { x -= d * 0.35; apply(); } }, { passive: true });
+    const vis = near(wrap, null, "0px");
+    onScroll(() => { const d = clamp(window.scrollY - lastS, -60, 60); lastS = window.scrollY; if (vis.on && !down) { x -= d * 0.35; apply(); } });
   }
-  window.addEventListener("resize", apply);
+  onWidthChange(apply);
 });
 
 /* ---------------------------------------------------------------- feed: 3D carousel
@@ -426,15 +477,14 @@ if (feed) {
   // a post's place relative to the center card, the short way round the ring (-n/2 ... n/2)
   const off = (i) => { let o = i - active; if (o > n / 2) o -= n; else if (o < -n / 2) o += n; return o; };
   // Loading speed: the center video loads and starts first, on its own. The cards beside it only start once it is
-  // playing, so they never compete with it for the connection. Phones play one card on each side (two on wide
-  // screens); on a slow connection or with Data Saver only the center card plays.
-  const conn = navigator.connection;
-  const slowNet = !!conn && (conn.saveData || /(^|-)2g|3g/.test(conn.effectiveType || ""));
+  // playing, so they never compete with it for the connection. Computers play two cards on each side (one on
+  // narrow windows). Phones and tablets, and any slow connection or Data Saver, play only the center card: the
+  // side cards show their poster, because decoding three videos at once is what makes an iPhone stutter.
   const centerReady = () => { const v = vids[active]; return !v || v.readyState >= 3; }; // enough of it loaded to play on
   vids.forEach((v) => v && ["canplay", "playing"].forEach((t) => v.addEventListener(t, () => { if (v === vids[active]) setTimeout(syncVideos, 300); })));
   const syncVideos = () => vids.forEach((v, i) => {
     if (!v) return;
-    const reach = slowNet || !centerReady() ? 0 : window.innerWidth < 680 ? 1 : 2;
+    const reach = slowNet || touch || !centerReady() ? 0 : window.innerWidth < 680 ? 1 : 2;
     const near = Math.abs(off(i)) <= reach;
     const play = inView && ((near && !reduceMotion) || i === sound);
     if (play && v.paused) v.play().catch(() => {});
@@ -450,7 +500,7 @@ if (feed) {
       p.style.zIndex = String(50 - a);
       p.style.opacity = a > range ? "0" : String(1 - a * 0.12);
       p.style.pointerEvents = a > range ? "none" : "";
-      p.style.filter = a ? `brightness(${1 - a * 0.08})` : "none";
+      p.style.filter = a && !touch ? `brightness(${1 - a * 0.08})` : "none"; // (phones: the fade above is enough)
       p.setAttribute("aria-hidden", String(a > 0));
     });
     dots.forEach((d, i) => d.classList.toggle("on", i === active));
@@ -484,11 +534,11 @@ if (feed) {
   // Scrolled away or tab hidden: the sound goes off (the videos pause, then come back silent).
   new IntersectionObserver(([e]) => { inView = e.isIntersecting; if (!inView) soundOff(); syncVideos(); }, { threshold: 0.25 }).observe(feed);
   document.addEventListener("visibilitychange", () => { inView = !document.hidden && onScreen(); if (!inView) soundOff(); syncVideos(); });
-  window.addEventListener("resize", render);
+  onWidthChange(render);
   render();
   if (!reduceMotion) {
-    // no automatic move while a card is playing with sound
-    const next = () => { if (sound < 0) go(active + 1); };
+    // no automatic move while a card is playing with sound, or while the feed is off screen (nothing to show)
+    const next = () => { if (sound < 0 && inView) go(active + 1); };
     let timer = setInterval(next, 7500);
     feed.addEventListener("pointerenter", () => clearInterval(timer));
     feed.addEventListener("pointerleave", () => { clearInterval(timer); timer = setInterval(next, 7500); });
@@ -530,7 +580,7 @@ if (pflow) {
     label.textContent = steps[idx].dataset.label;
     prog.style.setProperty("--p", `${((idx + 1) / steps.length) * 100}%`);
   };
-  window.addEventListener("scroll", update, { passive: true });
+  onScroll(update);
   update();
 }
 
@@ -829,6 +879,9 @@ $$(".wshow").forEach((w) => {
   if (!vids.length || reduceMotion) return;
   new IntersectionObserver(([e]) => vids.forEach((v) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause())), { threshold: 0.05 }).observe(w);
 });
+/* Endless moving rows (CSS animations) stop while they are off screen (.is-off in style.css), so the phone
+   isn't redrawing a long strip of pictures nobody can see. */
+$$(".wshow, .marquee, .brands").forEach((el) => new IntersectionObserver(([e]) => el.classList.toggle("is-off", !e.isIntersecting)).observe(el));
 
 /* ---------------------------------------------------------------- home hero: 4 slides
    Next slide every 7.5 s (long enough to read the text), looping. A horizontal trackpad / mouse scroll inside the hero (only when it is
@@ -849,8 +902,12 @@ if (heroBox) {
     if (!loaded) return;
     if (i === cur && !reduceMotion && !document.hidden) { bg.currentTime = 0; bg.play().catch(() => {}); }
     else bg.pause();
-    if (i === (cur + 1) % n) { poster(bg); if (bg.preload !== "auto") bg.preload = "auto"; }
+    if (i === (cur + 1) % n) poster(bg);
   });
+  // The next slide's video starts loading only once the shown one is actually playing, so on a phone connection
+  // the two never share the bandwidth (slow connection or Data Saver: it loads when its turn comes).
+  const warmNext = () => { const bg = bgs[(cur + 1) % n]; if (n > 1 && bg?.tagName === "VIDEO" && !slowNet && bg.preload !== "auto") bg.preload = "auto"; };
+  bgs.forEach((bg, i) => { if (bg.tagName === "VIDEO") bg.addEventListener("playing", () => { if (i === cur) warmNext(); }); });
   const onLoaded = () => { loaded = true; playBg(); };
   if (document.readyState === "complete") onLoaded(); else window.addEventListener("load", onLoaded, { once: true });
   const show = (k) => {

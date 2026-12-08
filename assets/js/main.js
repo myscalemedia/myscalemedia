@@ -79,8 +79,11 @@ document.addEventListener("click", (e) => {
   const el = document.querySelector(a.getAttribute("href"));
   if (!el) return;
   e.preventDefault();
-  if (lenis) lenis.scrollTo(el, { offset: -90 });
-  else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: reduceMotion ? "auto" : "smooth" });
+  // Sections can ask for more room above them with CSS scroll-margin-top (the pricing page's sticky service bar).
+  // (Lenis gets a number: given the element it would add scroll-margin-top a second time.)
+  const top = el.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 90);
+  if (lenis) lenis.scrollTo(top);
+  else window.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
 });
 
 /* ---------------------------------------------------------------- nav: wide at the top, compact centered pill once scrolled; mobile menu */
@@ -596,6 +599,45 @@ $$("[data-tabs]").forEach((tabs) => {
   if (btns.some((b) => b.dataset.tab === initial)) show(initial);
 });
 
+/* ---------------------------------------------------------------- pricing (markup: tools/pricing.mjs) */
+// Price review: add ?review to any address (e.g. pricing.html?review) to tag every price that is still a proposal
+// (orange) or the site's earlier price (blue). Visitors never see the tags.
+if (/[?&]review(=|&|$)/.test(location.search)) document.documentElement.classList.add("price-review");
+// Package tabs (Short-form / Long-form / Agency): click, or arrow keys once a tab has focus.
+$$("[data-ptabs]").forEach((box) => {
+  const tabs = $$('[role="tab"]', box);
+  const select = (tab, focus) => {
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !on;
+    });
+    if (focus) tab.focus();
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => select(t));
+    t.addEventListener("keydown", (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (step) { e.preventDefault(); select(tabs[(i + step + tabs.length) % tabs.length], true); }
+    });
+  });
+});
+// Pricing page: the sticky service bar marks the service on screen and keeps its chip in view.
+const pjump = $(".pjump");
+if (pjump) {
+  const bar = $(".pjump__in", pjump), links = $$("a", pjump);
+  const mark = (id) => links.forEach((l) => {
+    const on = l.hash === "#" + id;
+    if (on === l.classList.contains("on")) return;
+    l.classList.toggle("on", on);
+    if (on) { l.setAttribute("aria-current", "true"); bar.scrollTo({ left: l.offsetLeft - (bar.clientWidth - l.offsetWidth) / 2, behavior: reduceMotion ? "auto" : "smooth" }); }
+    else l.removeAttribute("aria-current");
+  });
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && mark(e.target.id)), { rootMargin: "-40% 0px -55% 0px" });
+  links.forEach((l) => { const sec = document.getElementById(l.hash.slice(1)); if (sec) io.observe(sec); });
+}
+
 /* ---------------------------------------------------------------- forms */
 // Form emails: every "Send request" (Get a quote), "Request this time" (Book a call) and Contact form is sent to
 // the website's own server (api/contact.php). It answers at once, saves a copy to MySQL when a database is set
@@ -755,6 +797,9 @@ if (qform) {
   // preselect a service from ?service=
   const pre = new URLSearchParams(location.search).get("service");
   if (pre) { const box = qform.querySelector(`input[name="services[]"][value="${CSS.escape(pre)}"]`); if (box) box.checked = true; }
+  // ...and the package picked on a price list (?plan=), written into the project details for the visitor
+  const plan = new URLSearchParams(location.search).get("plan"), details = qform.querySelector('[name="message"]');
+  if (plan && details && !details.value) details.value = `I'm interested in: ${plan}\n\n`;
   show(0);
 }
 

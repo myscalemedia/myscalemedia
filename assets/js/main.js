@@ -671,8 +671,10 @@ $$("[data-ptabs]").forEach((box) => {
   document.fonts?.ready.then(place);
 });
 
-// Plan cards: a soft spotlight follows the cursor, and a click anywhere on a card opens the quote form for that
-// plan (the same address as its button), with a ripple from where it was clicked. Price rows ripple too.
+// Plan cards: a soft spotlight follows the cursor, and a click anywhere on a card opens the plan page for that
+// plan (plan.html, the same address as its button), with a ripple from where it was clicked. Price rows ripple too.
+// The card being opened gets the name "plan-pick", so browsers with page transitions morph it into the plan summary
+// on the next page (which has the same name). The name is taken off again when the visitor comes back.
 const ripple = (host, e) => {
   if (reduceMotion || !e.detail) return; // e.detail is 0 for a keyboard "click"
   const r = host.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -691,14 +693,19 @@ $$(".plan").forEach((card) => {
       if (!queued) queued = requestAnimationFrame(() => { queued = 0; card.style.setProperty("--mx", x + "px"); card.style.setProperty("--my", y + "px"); });
     });
   }
+  const morph = () => { if (!reduceMotion) card.style.viewTransitionName = "plan-pick"; };
   card.addEventListener("click", (e) => {
     if (!go) return;
     ripple(card, e);
-    if (e.target.closest("a") || String(window.getSelection())) return; // the button handles itself; let text be selected
-    if (e.metaKey || e.ctrlKey || e.shiftKey) { window.open(go.href, "_blank", "noopener"); return; }
+    const newTab = e.metaKey || e.ctrlKey || e.shiftKey;
+    if (e.target.closest("a")) { if (!newTab && e.target.closest("a") === go) morph(); return; } // the button handles itself
+    if (String(window.getSelection())) return; // let text be selected
+    if (newTab) { window.open(go.href, "_blank", "noopener"); return; }
+    morph();
     setTimeout(() => (location.href = go.href), reduceMotion ? 0 : 160);
   });
 });
+window.addEventListener("pageshow", () => $$(".plan").forEach((c) => (c.style.viewTransitionName = "")));
 $$(".pmenu__link").forEach((l) => l.addEventListener("click", (e) => ripple(l, e)));
 
 /* ---------------------------------------------------------------- forms */
@@ -710,6 +717,7 @@ $$(".pmenu__link").forEach((l) => l.addEventListener("click", (e) => ripple(l, e
 // The very first submission makes FormSubmit email the inbox an "Activate Form" link: click it once. To hide the
 // address, put the random string FormSubmit sends after activation here instead (e.g. "a1b2c3d4e5f6...").
 const FORM_INBOX = "myscalemedia@gmail.com";
+window.msm.formInbox = FORM_INBOX; // the plan and meeting pages (onboard.js) use it on static hosting too
 const API = (document.body.dataset.base || "") + "api/contact.php";
 const NOT_PROVIDED = "Not provided";
 const SEND_FAILED = "Sorry, this couldn't be sent right now. Please try again in a minute, or message us on WhatsApp.";

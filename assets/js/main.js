@@ -79,7 +79,7 @@ document.addEventListener("click", (e) => {
   const el = document.querySelector(a.getAttribute("href"));
   if (!el) return;
   e.preventDefault();
-  // Sections can ask for more room above them with CSS scroll-margin-top (the pricing page's sticky service bar).
+  // Sections can ask for more or less room above them with CSS scroll-margin-top (the pricing page's services).
   // (Lenis gets a number: given the element it would add scroll-margin-top a second time.)
   const top = el.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 90);
   if (lenis) lenis.scrollTo(top);
@@ -623,19 +623,65 @@ $$("[data-ptabs]").forEach((box) => {
     });
   });
 });
-// Pricing page: the sticky service bar marks the service on screen and keeps its chip in view.
-const pjump = $(".pjump");
-if (pjump) {
-  const bar = $(".pjump__in", pjump), links = $$("a", pjump);
-  const mark = (id) => links.forEach((l) => {
-    const on = l.hash === "#" + id;
-    if (on === l.classList.contains("on")) return;
-    l.classList.toggle("on", on);
-    if (on) { l.setAttribute("aria-current", "true"); bar.scrollTo({ left: l.offsetLeft - (bar.clientWidth - l.offsetWidth) / 2, behavior: reduceMotion ? "auto" : "smooth" }); }
-    else l.removeAttribute("aria-current");
-  });
-  const io = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && mark(e.target.id)), { rootMargin: "-40% 0px -55% 0px" });
-  links.forEach((l) => { const sec = document.getElementById(l.hash.slice(1)); if (sec) io.observe(sec); });
+// Pricing page: the progress line beside the price lists. --p (0 to 1) fills the line as the visitor scrolls
+// through the six services; the dot of the service on screen lights up (.is-on) and the ones above it are ticked
+// off (.is-done). On phones and tablets the line sits on the right edge and only shows over the price lists
+// (.is-in), with the service's name in a small pill for a moment after each scroll (.is-talking).
+const rail = $(".prail");
+const railBody = $(".pall__body");
+if (rail && railBody) {
+  const secs = $$(".psvc", railBody), nodes = $$(".prail__node", rail);
+  const countEl = $(".prail__count b", rail), pctEl = $(".prail__count i", rail);
+  const n = secs.length;
+  let tops = [], end = 0, state = "", pct = -1, lastY = null, talk = 0;
+  const measure = () => {
+    const y = window.scrollY;
+    tops = secs.map((s) => s.getBoundingClientRect().top + y);
+    end = railBody.getBoundingClientRect().bottom + y;
+  };
+  const update = () => {
+    if (!n) return;
+    const sy = window.scrollY, vh = window.innerHeight, y = sy + vh * 0.35;
+    let i = 0;
+    while (i < n - 1 && tops[i + 1] <= y) i++;
+    const next = i < n - 1 ? tops[i + 1] : end;
+    const p = clamp((i + clamp((y - tops[i]) / (next - tops[i] || 1), 0, 1)) / n, 0, 1);
+    const done = p > 0.999;
+    rail.style.setProperty("--p", p.toFixed(4));
+    const pc = Math.round(p * 100);
+    if (pc !== pct) { pct = pc; if (pctEl) pctEl.textContent = pc + "%"; }
+    const key = i + (done ? "e" : "");
+    if (key !== state) {
+      nodes.forEach((nd, k) => {
+        nd.classList.toggle("is-done", k < i || done);
+        nd.classList.toggle("is-on", k === i);
+        if (k === i) nd.setAttribute("aria-current", "location"); else nd.removeAttribute("aria-current");
+      });
+      rail.classList.toggle("is-end", done);
+      if (countEl && countEl.textContent !== String(i + 1).padStart(2, "0")) {
+        countEl.textContent = String(i + 1).padStart(2, "0");
+        if (state && !reduceMotion && countEl.animate) countEl.animate([{ transform: "translateY(60%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 500, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+      }
+      state = key;
+    }
+    const inView = sy + vh * 0.75 > tops[0] && sy + vh * 0.3 < end;
+    if (inView !== rail.classList.contains("is-in")) rail.classList.toggle("is-in", inView);
+    if (inView && !rail.classList.contains("is-ready")) rail.classList.add("is-ready");
+    if (inView && lastY !== null && sy !== lastY) {
+      rail.classList.add("is-talking");
+      clearTimeout(talk);
+      talk = setTimeout(() => rail.classList.remove("is-talking"), 1400);
+    }
+    lastY = sy;
+  };
+  const refresh = () => { measure(); update(); };
+  refresh();
+  onScroll(update);
+  onWidthChange(refresh);
+  // Switching package tabs, fonts and images arriving all change where each service starts.
+  if ("ResizeObserver" in window) new ResizeObserver(refresh).observe(railBody);
+  window.addEventListener("load", refresh);
+  document.fonts?.ready.then(refresh);
 }
 
 /* ---------------------------------------------------------------- forms */

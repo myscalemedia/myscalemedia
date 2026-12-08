@@ -67,7 +67,7 @@ function initLenis() {
   // Phones and tablets keep the browser's own scrolling: Lenis leaves finger scrolling alone anyway, but it would
   // still run a loop on every frame for as long as the page is open.
   if (reduceMotion || touch || typeof window.Lenis !== "function") return;
-  lenis = new window.Lenis({ duration: 1.1, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
+  lenis = new window.Lenis({ duration: 0.85, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
   const raf = (time) => { lenis.raf(time); requestAnimationFrame(raf); };
   requestAnimationFrame(raf);
 }
@@ -702,7 +702,7 @@ $$(".plan").forEach((card) => {
     if (String(window.getSelection())) return; // let text be selected
     if (newTab) { window.open(go.href, "_blank", "noopener"); return; }
     morph();
-    setTimeout(() => (location.href = go.href), reduceMotion ? 0 : 160);
+    setTimeout(() => (location.href = go.href), reduceMotion ? 0 : 90);
   });
 });
 window.addEventListener("pageshow", () => $$(".plan").forEach((c) => (c.style.viewTransitionName = "")));
@@ -721,6 +721,29 @@ window.msm.formInbox = FORM_INBOX; // the plan and meeting pages (onboard.js) us
 const API = (document.body.dataset.base || "") + "api/contact.php";
 const NOT_PROVIDED = "Not provided";
 const SEND_FAILED = "Sorry, this couldn't be sent right now. Please try again in a minute, or message us on WhatsApp.";
+const WA_NUMBER = "923093995616";
+
+// When a form can't be delivered (the server saved nothing and no email went out, or the connection failed), the
+// visitor gets a button that opens WhatsApp with the same details already typed in, so no request is lost.
+function whatsappFallback(statusEl, rows) {
+  if (!statusEl) return;
+  const label = (k) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()).replace(/whatsapp/gi, "WhatsApp");
+  const lines = Object.entries(rows).filter(([k, v]) => !k.startsWith("_") && !/^chat[ _]on/i.test(k) && v && v !== NOT_PROVIDED).map(([k, v]) => `${label(k)}: ${v}`);
+  let text = ["Hi My Scale Media, I tried to send this from your website:", "", ...lines].join("\n");
+  if (text.length > 1800) text = text.slice(0, 1800) + "…";
+  let a = statusEl.parentElement.querySelector(".form__fallback");
+  if (!a) {
+    a = Object.assign(document.createElement("a"), { className: "btn btn--accent form__fallback", target: "_blank", rel: "noopener" });
+    a.textContent = "Send on WhatsApp instead";
+    a.addEventListener("click", () => track("contact_click", { method: "whatsapp_fallback" }));
+    statusEl.after(a);
+  }
+  a.href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
+  a.hidden = false;
+}
+const hideFallback = (statusEl) => { const a = statusEl?.parentElement.querySelector(".form__fallback"); if (a) a.hidden = true; };
+window.msm.whatsappFallback = whatsappFallback; // the plan and meeting pages (onboard.js) use it too
+window.msm.hideFallback = hideFallback;
 
 function validate(form, scope = form) {
   let ok = true;
@@ -803,25 +826,29 @@ async function submitForm(form, onDone) {
   const fail = (msg) => { if (status) { status.className = "form__status err"; status.textContent = msg; } };
   if (!location.protocol.startsWith("http")) return fail("Open the website through its web address (http://…) to send this form.");
   btn?.setAttribute("disabled", "");
+  hideFallback(status);
   if (status) { status.className = "form__status"; status.textContent = "Sending…"; }
+  const offerWhatsApp = (msg) => { fail(msg || SEND_FAILED); whatsappFallback(status, emailFields(form, fd)); };
   try {
     let res = null, timedOut = false;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 25000);
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 35000);
     try { res = await fetch(API, { method: "POST", body: fd, headers: { Accept: "application/json" }, signal: ctrl.signal }); }
     catch { res = null; }
     finally { clearTimeout(timer); }
-    if (timedOut) return fail(SEND_FAILED); // the server may have it already: don't send it twice
-    const isJson = res && (res.headers.get("content-type") || "").includes("application/json");
+    if (timedOut || !res) return offerWhatsApp(); // no answer (the server may have it already: don't send it twice)
+    const isJson = (res.headers.get("content-type") || "").includes("application/json");
     const data = isJson ? await res.json().catch(() => null) : null;
     if (data?.ok) return onDone();
+    if (data?.fallback || res.status >= 500) return offerWhatsApp(data?.message); // nothing could be saved or emailed
     if (data) return fail(Object.values(data.errors || {})[0] || data.message || SEND_FAILED); // e.g. a field the server didn't accept
+    if (res.status !== 404 && res.status !== 405) return offerWhatsApp();
     // No form server here (static hosting, or PHP missing): hand it to FormSubmit directly.
     postToFormSubmit(emailFields(form, fd));
     onDone();
   } catch (err) {
     console.error("[forms]", err);
-    fail(SEND_FAILED);
+    offerWhatsApp();
   } finally { btn?.removeAttribute("disabled"); }
 }
 

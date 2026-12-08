@@ -30,6 +30,7 @@ const FORM_INBOX = "myscalemedia@gmail.com";
 const FORMSUBMIT_URL = "https://formsubmit.co/ajax";
 const RESEND_URL = "https://api.resend.com/emails";
 const SANDBOX_FROM = "My Scale Media Website <onboarding@resend.dev>";
+const FORMSUBMIT_WAIT_MS = 9000; // how long the visitor waits for FormSubmit's answer before it carries on in the background
 const WHATSAPP = "+92 309 3995616";
 const TIMEZONE = "Asia/Karachi"; // the agency's time zone: booking emails show the call time here too
 const THANKS = "Thanks! We'll be in touch within one business day.";
@@ -46,6 +47,8 @@ class HttpError extends Error { constructor(status, message) { super(message); t
 
 const HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Robots-Tag": "noindex, nofollow" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: HEADERS });
+// A promise's result, or `fallback` if it takes longer than ms (the promise itself keeps going).
+const within = (promise, ms, fallback) => { let t; return Promise.race([promise, new Promise((r) => { t = setTimeout(() => r(fallback), ms); })]).finally(() => clearTimeout(t)); };
 const errText = (e) => oneLine((e && e.message) || String(e), 200);
 
 // ---- input cleaning (same rules as app/lib/util.php)
@@ -329,6 +332,7 @@ async function formsubmitSend(kind, mail, v, pageUrl) {
     const msg = data && typeof data.message === "string" ? oneLine(data.message, 180) : "";
     if (data && String(data.success) === "true") return "sent";
     if (/activat/i.test(msg)) return 'failed: waiting for activation: click "Activate Form" in the FormSubmit email';
+    if (res.status >= 500) return `failed: FormSubmit is down (HTTP ${res.status})`;
     return `failed: ${msg || "HTTP " + res.status}`;
   } catch (e) {
     return `failed: ${e && e.name === "TimeoutError" ? "no answer from FormSubmit" : errText(e)}`;
@@ -418,32 +422,40 @@ async function handleSubmit(req) {
     } catch (e) { console.error(`[forms] ${kind} ${v.ref} database (save):`, errText(e)); }
   }
 
-  // 4. email the business inbox (and the client, when a sender address is set up)
+  // 4. email the business inbox: through Resend when it is set up, else (or when Resend fails) through FormSubmit.
   const mail = leadMail(kind, v);
   const title = mail.subject.replace(/ — .*$/, "");
   const inbox = notifyInbox();
-  let emailed = false, confirm = false;
+  const page = `${proto(req)}://${host(req)}/quote.html`; // FormSubmit treats each page as its own form: all report this one
+  const after = []; // work that may finish after the answer (waitUntil keeps the function going)
+  const log = (status, via) => console.log(`[forms] ${kind} ${v.ref} saved=${saved} email (${via}) ${status}`);
+  let status = "", via = "";
   if (resendKey() && inbox) {
-    const status = await resendSend({ to: inbox, subject: mail.subject, html: emailHtml(title, mail.rows), text: emailText(title, mail.rows), replyTo: email });
-    emailed = status === "sent";
-    console.log(`[forms] ${kind} ${v.ref} saved=${saved} email ${status}`);
-    if (!saved && !emailed) return json({ ok: false, message: SEND_FAILED }, 502); // nothing kept: say so, so the visitor can try again
-    confirm = !!(mail.confirm && mailFrom());
-    waitUntil(Promise.all([
-      saved ? setEmailStatus(v.ref, status).catch((e) => console.error("[forms] database (status):", errText(e))) : null,
-      confirm ? resendSend({ to: email, subject: mail.confirm.subject, html: emailHtml(mail.confirm.title, mail.confirm.rows, mail.confirm.text), text: emailText(mail.confirm.title, mail.confirm.rows, mail.confirm.text), replyTo: inbox })
-        .then((s) => console.log(`[forms] ${kind} ${v.ref} client confirmation ${s}`)) : null,
-    ]));
-  } else {
-    // FormSubmit can take a minute, so it runs after the answer (waitUntil keeps the function going). All forms
-    // report the quote page as their address, so the website needs one "Activate Form" click (per domain).
-    const page = `${proto(req)}://${host(req)}/quote.html`;
-    confirm = !!mail.confirm;
-    waitUntil(formsubmitSend(kind, mail, v, page).then((status) => {
-      console.log(`[forms] ${kind} ${v.ref} saved=${saved} email (FormSubmit) ${status}`);
-      return saved ? setEmailStatus(v.ref, status).catch((e) => console.error("[forms] database (status):", errText(e))) : null;
-    }));
+    via = "Resend";
+    status = await resendSend({ to: inbox, subject: mail.subject, html: emailHtml(title, mail.rows), text: emailText(title, mail.rows), replyTo: email });
+    log(status, via);
   }
+  if (status !== "sent") {
+    // FormSubmit often needs 30-60 seconds. Wait a few seconds for its answer, so a refusal or an outage can be told
+    // to the visitor; if it is still busy after that, it finishes after the answer.
+    via = "FormSubmit";
+    const job = formsubmitSend(kind, mail, v, page);
+    status = await within(job, FORMSUBMIT_WAIT_MS, "pending");
+    if (status === "pending") after.push(job.then((s) => { log(s, via); return saved ? setEmailStatus(v.ref, s) : null; }).catch((e) => console.error("[forms] database (status):", errText(e))));
+    else log(status, via);
+  }
+  const emailed = status === "sent";
+  // Nothing kept anywhere: say so, and the page offers to send the same details on WhatsApp instead.
+  if (!saved && !emailed && status !== "pending") return json({ ok: false, message: SEND_FAILED, fallback: "whatsapp" }, 502);
+  if (saved && status !== "pending") after.push(setEmailStatus(v.ref, status).catch((e) => console.error("[forms] database (status):", errText(e))));
+  // The client's confirmation: from Resend when a sender address is set up, or FormSubmit's automatic reply.
+  let confirm = false;
+  if (via === "Resend" && emailed && mail.confirm && mailFrom()) {
+    confirm = true;
+    after.push(resendSend({ to: email, subject: mail.confirm.subject, html: emailHtml(mail.confirm.title, mail.confirm.rows, mail.confirm.text), text: emailText(mail.confirm.title, mail.confirm.rows, mail.confirm.text), replyTo: inbox })
+      .then((st) => console.log(`[forms] ${kind} ${v.ref} client confirmation ${st}`)));
+  } else if (via === "FormSubmit" && (emailed || status === "pending")) confirm = !!mail.confirm;
+  if (after.length) waitUntil(Promise.all(after));
   const done = kind === "book" ? "Your call request is in. We'll confirm the time by email." : kind === "meeting" ? "Your meeting is booked." : kind === "onboard" ? "Your details are with our team." : THANKS;
   return json({ ok: true, ref: v.ref, saved, emailed, confirm, message: done });
 }

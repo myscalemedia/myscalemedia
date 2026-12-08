@@ -223,8 +223,12 @@ function init() {
     const btn = $('[type="submit"]', form);
     btn.disabled = true; btn.classList.add("is-loading");
     status(KIND === "meeting" ? "Booking your meeting…" : "Sending your details…");
+    const statusEl = $(".form__status", steps[at]) || $(".form__status", form);
+    window.msm?.hideFallback?.(statusEl);
+    // Nothing could be saved or emailed: say so, and offer the same details on WhatsApp (main.js makes the button).
+    const offerWhatsApp = (msg) => { status(msg || SEND_FAILED, "err"); window.msm?.whatsappFallback?.(statusEl, emailFields(fd, "")); };
     try {
-      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 25000);
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 35000);
       let res = null;
       try { res = await fetch(API, { method: "POST", body: fd, headers: { Accept: "application/json" }, signal: ctrl.signal }); }
       catch (err) { if (ctrl.signal.aborted) throw err; res = null; }
@@ -241,7 +245,9 @@ function init() {
         renderDays(); show(0, -1); slotError(data.errors.slot);
         return status("");
       }
+      if (!res || data?.fallback || res.status >= 500) return offerWhatsApp(data?.message);
       if (data) { const moved = showServerErrors(data.errors); return status(moved ? "" : data.message || SEND_FAILED, moved ? "" : "err"); }
+      if (res.status !== 404 && res.status !== 405) return offerWhatsApp();
       // No form server here (a static host): hand it to FormSubmit directly, like main.js does.
       const inbox = window.msm?.formInbox;
       if (!inbox) return status(SEND_FAILED, "err");
@@ -250,7 +256,7 @@ function init() {
       finish(ref);
     } catch (err) {
       console.error("[flow]", err);
-      status(SEND_FAILED, "err");
+      offerWhatsApp(); // no answer in time (the server may have it already: don't send it twice)
     } finally { btn.disabled = false; btn.classList.remove("is-loading"); }
   });
 

@@ -79,7 +79,7 @@ document.addEventListener("click", (e) => {
   const el = document.querySelector(a.getAttribute("href"));
   if (!el) return;
   e.preventDefault();
-  // Sections can ask for more or less room above them with CSS scroll-margin-top (the pricing page's services).
+  // Sections can ask for more or less room above them with CSS scroll-margin-top.
   // (Lenis gets a number: given the element it would add scroll-margin-top a second time.)
   const top = el.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 90);
   if (lenis) lenis.scrollTo(top);
@@ -603,16 +603,59 @@ $$("[data-tabs]").forEach((tabs) => {
 // Price review: add ?review to any address (e.g. pricing.html?review) to tag every price that is still a proposal
 // (orange) or the site's earlier price (blue). Visitors never see the tags.
 if (/[?&]review(=|&|$)/.test(location.search)) document.documentElement.classList.add("price-review");
-// Package tabs (Short-form / Long-form / Agency): click, or arrow keys once a tab has focus.
+// Prices count up to their value as they come into view (and again each time a package tab opens).
+const money = (n) => "$" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const tally = (el) => {
+  const to = Number(el.dataset.tally);
+  if (!to || reduceMotion) return;
+  const from = Math.round(to * 0.55), t0 = performance.now(), dur = 1100;
+  el.style.minWidth = el.offsetWidth + "px"; // the number keeps its final width, so nothing beside it moves
+  el.textContent = money(from);
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur);
+    el.textContent = money(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 4))));
+    if (k < 1) requestAnimationFrame(step); else el.style.minWidth = "";
+  };
+  requestAnimationFrame(step);
+};
+const tallyIO = new IntersectionObserver((entries) => entries.forEach((e) => {
+  if (e.isIntersecting) { tallyIO.unobserve(e.target); tally(e.target); }
+}), { threshold: 0.6 });
+$$(".tally").forEach((el) => tallyIO.observe(el));
+// Each service's divider line draws in once its heading is on screen; the "Most popular" ring only runs on screen.
+const onceIO = new IntersectionObserver((entries) => entries.forEach((e) => {
+  if (e.isIntersecting) { e.target.classList.add("is-in"); onceIO.unobserve(e.target); }
+}), { rootMargin: "0px 0px -10% 0px" });
+$$(".psvc__head").forEach((el) => onceIO.observe(el));
+const visIO = new IntersectionObserver((entries) => entries.forEach((e) => e.target.classList.toggle("is-vis", e.isIntersecting)));
+$$(".plan--feat").forEach((el) => visIO.observe(el));
+
+// Package tabs (Short-form / Long-form / Agency): click, or arrow keys once a tab has focus. A pill slides to the
+// chosen tab and its cards rise in one after another.
 $$("[data-ptabs]").forEach((box) => {
-  const tabs = $$('[role="tab"]', box);
+  const tabs = $$('[role="tab"]', box), ind = $(".ptabs__ind", box);
+  const place = () => {
+    const on = tabs.find((t) => t.classList.contains("on"));
+    if (!ind || !on) return;
+    ind.parentElement.style.setProperty("--tx", on.offsetLeft + "px");
+    ind.parentElement.style.setProperty("--tw", on.offsetWidth + "px");
+  };
   const select = (tab, focus) => {
+    if (tab.classList.contains("on")) { if (focus) tab.focus(); return; }
     tabs.forEach((t) => {
       const on = t === tab;
       t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
       const panel = document.getElementById(t.getAttribute("aria-controls"));
-      if (panel) panel.hidden = !on;
+      if (!panel) return;
+      panel.hidden = !on;
+      if (on) {
+        $$(".rv", panel).forEach((el) => { el.classList.add("in"); io.unobserve(el); });
+        panel.classList.remove("is-enter"); void panel.offsetWidth; panel.classList.add("is-enter");
+        clearTimeout(panel._enter); panel._enter = setTimeout(() => panel.classList.remove("is-enter"), 1000);
+        $$(".tally", panel).forEach((el) => { tallyIO.unobserve(el); tally(el); });
+      }
     });
+    place();
     if (focus) tab.focus();
   };
   tabs.forEach((t, i) => {
@@ -622,67 +665,41 @@ $$("[data-ptabs]").forEach((box) => {
       if (step) { e.preventDefault(); select(tabs[(i + step + tabs.length) % tabs.length], true); }
     });
   });
+  place();
+  requestAnimationFrame(() => box.classList.add("is-ready"));
+  onWidthChange(place);
+  document.fonts?.ready.then(place);
 });
-// Pricing page: the progress line beside the price lists. --p (0 to 1) fills the line as the visitor scrolls
-// through the six services; the dot of the service on screen lights up (.is-on) and the ones above it are ticked
-// off (.is-done). On phones and tablets the line sits on the right edge and only shows over the price lists
-// (.is-in), with the service's name in a small pill for a moment after each scroll (.is-talking).
-const rail = $(".prail");
-const railBody = $(".pall__body");
-if (rail && railBody) {
-  const secs = $$(".psvc", railBody), nodes = $$(".prail__node", rail);
-  const countEl = $(".prail__count b", rail), pctEl = $(".prail__count i", rail);
-  const n = secs.length;
-  let tops = [], end = 0, state = "", pct = -1, lastY = null, talk = 0;
-  const measure = () => {
-    const y = window.scrollY;
-    tops = secs.map((s) => s.getBoundingClientRect().top + y);
-    end = railBody.getBoundingClientRect().bottom + y;
-  };
-  const update = () => {
-    if (!n) return;
-    const sy = window.scrollY, vh = window.innerHeight, y = sy + vh * 0.35;
-    let i = 0;
-    while (i < n - 1 && tops[i + 1] <= y) i++;
-    const next = i < n - 1 ? tops[i + 1] : end;
-    const p = clamp((i + clamp((y - tops[i]) / (next - tops[i] || 1), 0, 1)) / n, 0, 1);
-    const done = p > 0.999;
-    rail.style.setProperty("--p", p.toFixed(4));
-    const pc = Math.round(p * 100);
-    if (pc !== pct) { pct = pc; if (pctEl) pctEl.textContent = pc + "%"; }
-    const key = i + (done ? "e" : "");
-    if (key !== state) {
-      nodes.forEach((nd, k) => {
-        nd.classList.toggle("is-done", k < i || done);
-        nd.classList.toggle("is-on", k === i);
-        if (k === i) nd.setAttribute("aria-current", "location"); else nd.removeAttribute("aria-current");
-      });
-      rail.classList.toggle("is-end", done);
-      if (countEl && countEl.textContent !== String(i + 1).padStart(2, "0")) {
-        countEl.textContent = String(i + 1).padStart(2, "0");
-        if (state && !reduceMotion && countEl.animate) countEl.animate([{ transform: "translateY(60%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 500, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
-      }
-      state = key;
-    }
-    const inView = sy + vh * 0.75 > tops[0] && sy + vh * 0.3 < end;
-    if (inView !== rail.classList.contains("is-in")) rail.classList.toggle("is-in", inView);
-    if (inView && !rail.classList.contains("is-ready")) rail.classList.add("is-ready");
-    if (inView && lastY !== null && sy !== lastY) {
-      rail.classList.add("is-talking");
-      clearTimeout(talk);
-      talk = setTimeout(() => rail.classList.remove("is-talking"), 1400);
-    }
-    lastY = sy;
-  };
-  const refresh = () => { measure(); update(); };
-  refresh();
-  onScroll(update);
-  onWidthChange(refresh);
-  // Switching package tabs, fonts and images arriving all change where each service starts.
-  if ("ResizeObserver" in window) new ResizeObserver(refresh).observe(railBody);
-  window.addEventListener("load", refresh);
-  document.fonts?.ready.then(refresh);
-}
+
+// Plan cards: a soft spotlight follows the cursor, and a click anywhere on a card opens the quote form for that
+// plan (the same address as its button), with a ripple from where it was clicked. Price rows ripple too.
+const ripple = (host, e) => {
+  if (reduceMotion || !e.detail) return; // e.detail is 0 for a keyboard "click"
+  const r = host.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const dot = document.createElement("span");
+  dot.className = "pripple"; dot.setAttribute("aria-hidden", "true");
+  dot.style.cssText = `left:${x}px;top:${y}px;--rs:${(Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)) * 2) / 12}`;
+  host.appendChild(dot);
+  dot.addEventListener("animationend", () => dot.remove());
+};
+$$(".plan").forEach((card) => {
+  const go = $(".btn", card);
+  if (finePointer) {
+    let queued = 0, x = 0, y = 0;
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect(); x = e.clientX - r.left; y = e.clientY - r.top;
+      if (!queued) queued = requestAnimationFrame(() => { queued = 0; card.style.setProperty("--mx", x + "px"); card.style.setProperty("--my", y + "px"); });
+    });
+  }
+  card.addEventListener("click", (e) => {
+    if (!go) return;
+    ripple(card, e);
+    if (e.target.closest("a") || String(window.getSelection())) return; // the button handles itself; let text be selected
+    if (e.metaKey || e.ctrlKey || e.shiftKey) { window.open(go.href, "_blank", "noopener"); return; }
+    setTimeout(() => (location.href = go.href), reduceMotion ? 0 : 160);
+  });
+});
+$$(".pmenu__link").forEach((l) => l.addEventListener("click", (e) => ripple(l, e)));
 
 /* ---------------------------------------------------------------- forms */
 // Form emails: every "Send request" (Get a quote), "Request this time" (Book a call) and Contact form is sent to

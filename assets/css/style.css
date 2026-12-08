@@ -1823,9 +1823,8 @@ main { animation: page-in 0.7s var(--ease) both; }
 /* ---------------------------------------------------------------- price lists (markup: tools/pricing.mjs)
    The pricing page, "What it costs." on each service page and "Prices at a glance" (Services and Quote pages). */
 .pglance { border-top: 1px solid var(--line-2); }
-.pglance__row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto 46px; align-items: center; gap: 22px; padding: 22px 6px; border-bottom: 1px solid var(--line-2); color: var(--ink); transition: background-color 0.3s; }
+.pglance__row { display: grid; grid-template-columns: minmax(0, 1fr) auto 46px; align-items: center; gap: 22px; padding: 22px 6px; border-bottom: 1px solid var(--line-2); color: var(--ink); transition: background-color 0.3s; }
 .pglance__row:hover { background: var(--surface); }
-.pglance__n { font-family: var(--mono); font-size: 12px; color: var(--mute); }
 .pglance__name b { display: block; font-family: var(--display); font-weight: 700; font-stretch: 110%; letter-spacing: -0.045em; font-size: clamp(1.25rem, 0.95rem + 1vw, 1.95rem); line-height: 1.08; }
 .pglance__name small { display: block; margin-top: 5px; font-size: 14.5px; color: var(--mute); }
 .pglance__from { font-family: var(--display); font-weight: 800; font-stretch: 125%; letter-spacing: -0.06em; font-size: clamp(1.45rem, 1rem + 1.3vw, 2.3rem); line-height: 1; white-space: nowrap; color: var(--accent); }
@@ -1835,101 +1834,21 @@ main { animation: page-in 0.7s var(--ease) both; }
 .pglance__go svg { width: 18px; height: 18px; }
 .pglance__row:hover .pglance__go { background: var(--accent); color: var(--accent-ink); transform: translateX(4px); }
 
-/* Pricing page: the six price lists with a progress line beside them (markup: rail() in tools/pricing.mjs).
-   main.js sets --p (0 to 1) on .prail as the visitor scrolls, and marks the dots: .is-done (passed),
-   .is-on (on screen). .is-in: the price lists are on screen. .is-end: scrolled past the last one.
-   Wide screens: a sticky column on the left. Up to 1100px: a slim line fixed to the right edge. */
+/* Pricing page: the six price lists, one after another. */
 .pall { position: relative; padding-bottom: var(--section); }
-.pall__body > .psvc:first-child { padding-top: clamp(8px, 2vw, 24px); }
-
-.prail { --p: 0; position: relative; z-index: 5; }
-.prail__in { position: sticky; top: calc(var(--nav-h) + 56px); padding-top: clamp(8px, 2vw, 24px); }
-.prail__eyebrow { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
-.prail__eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px rgba(46, 216, 195, 0.18); animation: prail-blink 2.4s ease-in-out infinite; }
-.prail__track { --dot: 14px; position: relative; height: min(52vh, 430px); margin-top: 28px; }
-.prail__line, .prail__fill { position: absolute; top: 0; bottom: 0; left: calc(var(--dot) / 2 - 1px); width: 2px; border-radius: 2px; }
-.prail__line { background: var(--line-2); transform-origin: 50% 0; transition: transform 1.2s var(--ease-io); }
-.prail__fill { overflow: hidden; background: linear-gradient(180deg, #096b6d 0%, #0e7a9a 38%, #1fa6d8 72%, #2ed8c3 100%); box-shadow: 0 0 10px rgba(31, 166, 216, 0.55); clip-path: inset(0 -12px calc((1 - var(--p)) * 100%) -12px); }
-.prail__fill::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 30%; background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.9), transparent); transform: translateY(-100%); animation: prail-shine 2.6s var(--ease-io) infinite; }
-/* The glowing orb that rides the line: a full-height layer moved down by --p of its own height. */
-.prail__head { position: absolute; z-index: 2; left: 0; top: 0; width: var(--dot); height: 100%; pointer-events: none; transform: translate3d(0, calc(var(--p) * 100%), 0); }
-.prail__head::before, .prail__head::after { content: ""; position: absolute; left: 50%; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; }
-.prail__head::before { background: radial-gradient(circle at 35% 30%, #fff 0 16%, #2ed8c3 42%, #1fa6d8 100%); box-shadow: 0 0 0 5px rgba(46, 216, 195, 0.2), 0 0 20px rgba(46, 216, 195, 0.75); }
-.prail__head::after { border: 2px solid var(--teal); animation: prail-pulse 2s var(--ease) infinite; }
-.prail__nodes { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.prail__nodes li { position: absolute; left: 0; right: 0; top: calc(var(--i) / var(--n) * 100%); transition: opacity 0.6s var(--ease), transform 0.6s var(--ease); transition-delay: calc(var(--i) * 0.07s + 0.15s); }
-.prail__node { position: absolute; left: 0; top: 0; display: flex; align-items: flex-start; gap: 14px; transform: translateY(calc(var(--dot) / -2)); color: var(--mute); }
-.prail__dot { position: relative; flex: none; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--bg); border: 2px solid var(--line-2); transition: background-color 0.4s, border-color 0.4s, transform 0.5s var(--ease), box-shadow 0.5s var(--ease); }
-.prail__dot::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--teal); opacity: 0; }
-.prail__label { display: grid; margin-top: -3px; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; transition: color 0.3s, transform 0.5s var(--ease); }
-.prail__label small { margin-bottom: 3px; font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.06em; color: var(--mute); }
-.prail__label em { max-height: 0; overflow: hidden; opacity: 0; transform: translateY(-4px); font-style: normal; font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--accent); transition: max-height 0.5s var(--ease), margin 0.5s var(--ease), opacity 0.4s, transform 0.5s var(--ease); }
-.prail__node:hover { color: var(--ink); }
-.prail__node:hover .prail__dot { border-color: var(--accent); transform: scale(1.15); }
-.prail__node.is-done .prail__dot { background: var(--accent); border-color: var(--accent); }
-.prail__node.is-on { color: var(--ink); }
-.prail__node.is-on .prail__dot { background: var(--teal); border-color: var(--teal); transform: scale(1.2); box-shadow: 0 0 0 5px rgba(46, 216, 195, 0.16); }
-.prail__node.is-on .prail__dot::after { animation: prail-burst 0.9s var(--ease) both; }
-.prail__node.is-on .prail__label { transform: translateX(4px); }
-.prail__node.is-on .prail__label em { max-height: 20px; margin-top: 4px; opacity: 1; transform: none; }
-.prail__end { position: absolute; left: calc(var(--dot) / 2 - 5px); bottom: -5px; width: 10px; height: 10px; border: 2px solid var(--line-2); background: var(--bg); transform: rotate(45deg); transition: background-color 0.4s, border-color 0.4s, transform 0.6s var(--ease), box-shadow 0.4s; }
-.prail.is-end .prail__end { background: var(--teal); border-color: var(--teal); box-shadow: 0 0 16px rgba(46, 216, 195, 0.8); transform: rotate(225deg) scale(1.2); }
-.prail__count { display: flex; align-items: center; gap: 8px; margin-top: 34px; font-family: var(--mono); font-size: 12px; color: var(--mute); }
-.prail__count b { display: inline-block; font-family: var(--display); font-weight: 800; font-stretch: 125%; letter-spacing: -0.05em; font-size: 2rem; line-height: 1; color: var(--ink); }
-/* The percentage sits in a ring that fills with the line. */
-.prail__count i { display: grid; place-items: center; width: 46px; height: 46px; margin-left: auto; border-radius: 50%; font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--ink); background: radial-gradient(closest-side, var(--bg) 80%, transparent 82%), conic-gradient(#2ed8c3 calc(var(--p) * 1turn), var(--line-2) 0); }
-/* First appearance: the line draws down and the services slide in one by one. */
-html:not(.no-js) .prail:not(.is-ready) .prail__line { transform: scaleY(0); }
-html:not(.no-js) .prail:not(.is-ready) .prail__nodes li { opacity: 0; transform: translateX(-10px); }
-.prail:not(.is-in) .prail__fill::after, .prail:not(.is-in) .prail__head::after { animation-play-state: paused; }
-[data-theme="dark"] .prail__label em { color: var(--teal); }
-[data-theme="dark"] .prail__node.is-done .prail__dot { background: var(--deep-teal); border-color: var(--deep-teal); }
-@keyframes prail-shine { to { transform: translateY(340%); } }
-@keyframes prail-pulse { from { transform: scale(1); opacity: 0.75; } to { transform: scale(2.6); opacity: 0; } }
-@keyframes prail-burst { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3); opacity: 0; } }
-@keyframes prail-blink { 50% { opacity: 0.35; } }
-
-@media (min-width: 1101px) {
-  .pall { display: grid; grid-template-columns: 196px minmax(0, 1fr); column-gap: clamp(32px, 3.4vw, 56px); max-width: calc(var(--wrap) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter) var(--section); }
-  .pall__body { min-width: 0; }
-  .pall .psvc > .wrap { max-width: none; padding: 0; }
-  .pall .plan__price { font-size: clamp(2.1rem, 1rem + 1.6vw, 3rem); }
-}
-@media (max-width: 1100px) {
-  .prail { position: fixed; z-index: 40; top: 50%; right: max(6px, env(safe-area-inset-right)); opacity: 0; visibility: hidden; translate: 12px -50%; transition: opacity 0.4s var(--ease), translate 0.5s var(--ease), visibility 0s 0.4s; }
-  .prail.is-in { opacity: 1; visibility: visible; translate: 0 -50%; transition: opacity 0.4s var(--ease), translate 0.5s var(--ease); }
-  .prail__in { position: static; padding: 0; }
-  .prail__eyebrow, .prail__count { display: none; }
-  .prail__track { --dot: 8px; width: var(--dot); height: min(42vh, 320px); margin: 0; }
-  /* A slim capsule behind the line, so it reads over light and dark cards alike. */
-  .prail__track::before { content: ""; position: absolute; inset: -14px -4px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-2); box-shadow: 0 10px 26px -12px rgba(12, 14, 13, 0.35); }
-  .prail__end { left: calc(var(--dot) / 2 - 4px); bottom: -4px; width: 8px; height: 8px; }
-  .prail__head::before, .prail__head::after { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
-  .prail__node::before { content: ""; position: absolute; inset: -12px -8px; }
-  .prail__dot { border-width: 1.5px; }
-  .prail__node.is-on .prail__dot { box-shadow: 0 0 0 3px rgba(46, 216, 195, 0.2); }
-  /* The service name shows as a small pill beside its dot while the visitor scrolls (.is-talking). */
-  .prail__label { position: absolute; top: 50%; right: calc(100% + 14px); display: flex; align-items: center; gap: 7px; margin: 0; padding: 7px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12.5px; color: var(--ink); opacity: 0; pointer-events: none; translate: 8px -50%; transition: opacity 0.3s, translate 0.45s var(--ease); }
-  .prail__node.is-on .prail__label { transform: none; }
-  .prail__label small { margin: 0; color: var(--accent); }
-  [data-theme="dark"] .prail__label small { color: var(--teal); }
-  .prail__label em { display: none; }
-  .prail.is-talking .prail__node.is-on .prail__label { opacity: 1; translate: 0 -50%; }
-  html:not(.no-js) .prail:not(.is-ready) .prail__nodes li { transform: translateX(8px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .prail__fill::after, .prail__head::after, .prail__eyebrow::before, .prail__node.is-on .prail__dot::after { animation: none; }
-  .prail__fill::after { display: none; }
-}
+.pall > .psvc:first-child { padding-top: clamp(8px, 2vw, 24px); }
 
 .psvc { padding-top: clamp(64px, 8vw, 120px); scroll-margin-top: calc(var(--nav-h) + 8px); }
 .psvc--page { padding: 0 0 var(--section); scroll-margin-top: 100px; }
-.psvc__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 22px 48px; flex-wrap: wrap; padding-bottom: clamp(22px, 3vw, 34px); margin-bottom: clamp(24px, 3vw, 40px); border-bottom: 1px solid var(--line-2); }
+.psvc__head { position: relative; display: flex; justify-content: space-between; align-items: flex-end; gap: 22px 48px; flex-wrap: wrap; padding-bottom: clamp(22px, 3vw, 34px); margin-bottom: clamp(24px, 3vw, 40px); }
+.psvc__head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, var(--accent), var(--line-2) 28%); transform-origin: 0 50%; transition: transform 1.4s var(--ease-io) 0.15s; }
+html:not(.no-js) .psvc__head:not(.is-in)::after { transform: scaleX(0); }
 .psvc__head > div:first-child { flex: 1 1 520px; max-width: 780px; }
 .psvc__title { margin-top: 14px; font-size: clamp(2.1rem, 1rem + 3.2vw, 3.9rem); }
+.psvc__title:first-child { margin-top: 0; }
 .psvc__head .lead { margin-top: 16px; font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem); }
 .psvc__from { flex: none; text-align: right; }
-.psvc__from span { display: block; margin-bottom: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
+.psvc__from span { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 500; color: var(--mute); }
 .psvc__from b { font-family: var(--display); font-weight: 800; font-stretch: 125%; letter-spacing: -0.065em; font-size: clamp(2.4rem, 1rem + 2.8vw, 3.8rem); line-height: 1; color: var(--accent); }
 .psvc__from small { margin-left: 6px; font-size: 14px; font-weight: 500; color: var(--mute); }
 .psvc__foot { display: flex; justify-content: space-between; align-items: center; gap: 18px 32px; flex-wrap: wrap; margin-top: clamp(22px, 3vw, 32px); }
@@ -1945,13 +1864,22 @@ html:not(.no-js) .prail:not(.is-ready) .prail__nodes li { opacity: 0; transform:
 
 .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .plans--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 920px; }
-.plan { position: relative; display: flex; flex-direction: column; padding: clamp(22px, 2.4vw, 32px); border-radius: var(--r-lg); background: var(--surface-2); border: 1px solid var(--line); }
+.plan { position: relative; isolation: isolate; display: flex; flex-direction: column; padding: clamp(22px, 2.4vw, 32px); border-radius: var(--r-lg); background: var(--surface-2); border: 1px solid var(--line); }
+/* The reveal (.rv) moves transform; the hover lift uses translate, so the two never fight. */
+.plan.rv { transition: opacity 1s var(--ease), transform 1s var(--ease), filter 1s var(--ease), translate 0.55s var(--ease), scale 0.3s var(--ease), box-shadow 0.55s var(--ease), border-color 0.4s; transition-delay: var(--d, 0s), var(--d, 0s), var(--d, 0s), 0s, 0s, 0s, 0s; }
+.plan.rv.quick { transition-duration: 0.5s, 0.5s, 0.5s, 0.55s, 0.3s, 0.55s, 0.4s; transition-delay: calc(var(--d, 0s) * 0.5), calc(var(--d, 0s) * 0.5), calc(var(--d, 0s) * 0.5), 0s, 0s, 0s, 0s; }
+/* Cursor spotlight inside the card, and a lit edge that follows it (main.js sets --mx / --my). */
+.plan__glow { position: absolute; inset: -1px; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.5s var(--ease); background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(46, 216, 195, 0.13), transparent 62%); }
+.plan__glow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), rgba(46, 216, 195, 0.95), rgba(31, 166, 216, 0.35) 45%, transparent 72%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.pripple { position: absolute; z-index: -1; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: rgba(46, 216, 195, 0.32); pointer-events: none; animation: pripple 0.75s var(--ease) forwards; }
+@keyframes pripple { to { transform: scale(var(--rs, 40)); opacity: 0; } }
 .plan__top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .plan__name { font-family: var(--display); font-weight: 800; font-stretch: 118%; letter-spacing: -0.055em; font-size: clamp(1.45rem, 1.1rem + 0.9vw, 1.95rem); line-height: 1; }
-.plan__best { margin-top: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
+.plan__best { margin-top: 8px; font-size: 14px; color: var(--mute); }
+.tally { display: inline-block; }
 .plan__price { margin-top: 24px; font-family: var(--display); font-weight: 800; font-stretch: 125%; letter-spacing: -0.065em; font-size: clamp(2.4rem, 1.2rem + 2.2vw, 3.5rem); line-height: 1; color: var(--accent); }
 .plan__price small { margin-left: 6px; font-family: var(--body); font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--mute); }
-.plan__per { margin-top: 8px; font-size: 13.5px; color: var(--mute); }
+.plan__per { align-self: flex-start; margin-top: 12px; padding: 4px 11px; border-radius: 999px; background: rgba(9, 107, 109, 0.08); font-size: 12.5px; font-weight: 600; color: var(--accent); }
 .plan__list { display: grid; gap: 10px; margin: 22px 0 26px; padding-top: 20px; border-top: 1px dashed var(--line-2); font-size: 14.5px; line-height: 1.4; }
 .plan__list li { display: flex; gap: 10px; align-items: flex-start; }
 .plan__list svg { width: 17px; height: 17px; flex: none; margin-top: 1px; color: var(--deep-teal); }
@@ -1959,7 +1887,11 @@ html:not(.no-js) .prail:not(.is-ready) .prail__nodes li { opacity: 0; transform:
 .plan--feat { background: var(--panel); color: var(--panel-text); border-color: transparent; overflow: hidden; isolation: isolate; }
 .plan--feat::before { content: ""; position: absolute; z-index: -1; width: 80%; aspect-ratio: 1; right: -25%; top: -30%; border-radius: 50%; background: radial-gradient(closest-side, rgba(46, 216, 195, 0.32), transparent); }
 .plan--feat .plan__price { color: #f6f5f1; }
-.plan--feat .plan__best, .plan--feat .plan__per, .plan--feat .plan__price small { color: var(--panel-mute); }
+.plan--feat .plan__best, .plan--feat .plan__price small { color: var(--panel-mute); }
+.plan--feat .plan__per, [data-theme="dark"] .plan__per { background: rgba(46, 216, 195, 0.12); color: var(--teal); }
+/* "Most popular": a slow ring of light runs around the card edge. */
+@property --pa { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.plan--feat::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--pa), transparent 0 52%, rgba(46, 216, 195, 0.85) 68%, #1fa6d8 78%, transparent 90%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; --pa: 210deg; }
 .plan--feat .plan__list { border-color: rgba(255, 255, 255, 0.16); }
 .plan--feat .plan__list svg { color: var(--teal); }
 
@@ -1971,10 +1903,15 @@ html:not(.no-js) .prail:not(.is-ready) .prail__nodes li { opacity: 0; transform:
 .pmenu__title::before, .pmenu__title::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
 .pmenu__note { margin-top: 6px; text-align: center; font-size: 13.5px; color: var(--mute); }
 .pmenu__rows { margin-top: 12px; }
-.pmenu__row { display: flex; align-items: baseline; gap: 10px; padding: 10px 0; break-inside: avoid; }
+.pmenu__row { break-inside: avoid; }
+.pmenu__link { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: baseline; gap: 10px; margin: 0 -12px; padding: 10px 12px; border-radius: 12px; color: inherit; transition: background-color 0.35s var(--ease); }
+.pmenu__go { flex: none; align-self: center; display: inline-grid; place-items: center; width: 0; opacity: 0; transform: translateX(-6px); color: var(--accent); transition: width 0.4s var(--ease), opacity 0.3s, transform 0.4s var(--ease); }
+.pmenu__go svg { width: 15px; height: 15px; }
 .pmenu__name { font-size: 15px; font-weight: 600; line-height: 1.35; }
 .pmenu__name small { font-size: 12.5px; font-weight: 500; color: var(--mute); }
-.pmenu__dots { flex: 1 1 20px; min-width: 14px; height: 1px; border-bottom: 2px dotted var(--line-2); transform: translateY(-0.28em); }
+.pmenu__dots { flex: 1 1 20px; min-width: 14px; height: 1px; border-bottom: 2px dotted var(--line-2); transform: translateY(-0.28em); transform-origin: 0 50%; transition: transform 0.9s var(--ease) calc(var(--r, 0) * 0.045s + 0.25s), border-color 0.3s; }
+/* The dotted leaders draw in, row by row, as each list comes into view. */
+html:not(.no-js) .pmenu__group.rv:not(.in) .pmenu__dots { transform: translateY(-0.28em) scaleX(0); }
 .pmenu__price { flex: none; text-align: right; white-space: nowrap; }
 .pmenu__price b { font-family: var(--display); font-weight: 800; font-stretch: 112%; letter-spacing: -0.035em; font-size: 16.5px; color: var(--accent); }
 .pmenu__price small { margin-left: 4px; font-size: 12px; font-weight: 500; color: var(--mute); }
@@ -1987,11 +1924,46 @@ html:not(.no-js) .prail:not(.is-ready) .prail__nodes li { opacity: 0; transform:
 .qhint { margin: -8px 0 18px; font-size: 14.5px; color: var(--mute); }
 .qhint a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
+/* Price list interactions (main.js): the package tabs slide, cards answer the cursor, prices count up. */
+.ptabs .tabs { position: relative; isolation: isolate; }
+.ptabs__ind { position: absolute; z-index: -1; top: 5px; bottom: 5px; left: 0; width: var(--tw, 0px); transform: translateX(var(--tx, 0px)); border-radius: 999px; background: var(--accent); box-shadow: var(--accent-shadow); opacity: 0; transition: transform 0.55s var(--ease), width 0.55s var(--ease), opacity 0.3s; }
+.ptabs:not(.is-ready) .ptabs__ind { transition: none; }
+.ptabs.is-ready .ptabs__ind { opacity: 1; }
+.ptabs.is-ready .tabs button.on, .ptabs.is-ready .tabs button.on:hover { background: transparent; color: var(--accent-ink); }
+.ptabs__panel.is-enter .rv { transition: none; }
+.ptabs__panel.is-enter .pgroup__note, .ptabs__panel.is-enter .plan { animation: pt-in 0.7s var(--ease) both; }
+.ptabs__panel.is-enter .plan:nth-child(2) { animation-delay: 0.07s; }
+.ptabs__panel.is-enter .plan:nth-child(3) { animation-delay: 0.14s; }
+@keyframes pt-in { from { opacity: 0; transform: translateY(18px) scale(0.985); } }
+@keyframes plan-ring { to { --pa: 570deg; } }
+@media (hover: hover) and (pointer: fine) {
+  .plan { cursor: pointer; }
+  .plan:hover { translate: 0 -6px; border-color: transparent; box-shadow: 0 34px 60px -32px rgba(9, 107, 109, 0.5); }
+  .plan:active { scale: 0.992; }
+  .plan:hover .plan__glow { opacity: 1; }
+  .plan:hover .btn--light { --btn-bg: var(--accent); --btn-fg: var(--accent-ink); --dot-bg: var(--accent-ink); --dot-fg: var(--accent); }
+  .plan--feat:hover { box-shadow: 0 34px 70px -30px rgba(31, 166, 216, 0.55); }
+  .plan--feat.is-vis::after { animation: plan-ring 7s linear infinite; }
+  .pmenu__link:hover { background: var(--surface); }
+  .pmenu__link:hover .pmenu__dots { border-bottom-color: rgba(9, 107, 109, 0.4); }
+  .pmenu__link:hover .pmenu__go { width: 18px; opacity: 1; transform: none; }
+  [data-theme="dark"] .pmenu__link:hover { background: rgba(255, 255, 255, 0.04); }
+  [data-theme="dark"] .pmenu__link:hover .pmenu__dots { border-bottom-color: rgba(46, 216, 195, 0.45); }
+  [data-theme="dark"] .pmenu__go { color: var(--teal); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ptabs__ind { transition: none; }
+  .ptabs__panel.is-enter .pgroup__note, .ptabs__panel.is-enter .plan { animation: none; }
+  .plan--feat.is-vis::after { animation: none; }
+  .pmenu__dots, .psvc__head::after { transition: none; }
+  .plan:hover { translate: none; }
+}
+
 /* Price review (?review in the address): tags on prices that are still proposals or earlier site prices. */
 .price-review [data-src]::after { content: "Proposed"; display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: #f79a18; color: #1d1203; font: 600 10px/1.5 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; vertical-align: middle; white-space: nowrap; }
 .price-review [data-src="site"]::after { content: "Earlier site price"; background: #1fa6d8; color: #04141c; }
 .price-review .plan__list[data-src]::after { content: "Proposed details"; justify-self: start; margin-left: 0; }
-.price-review .pmenu__row[data-src] { flex-wrap: wrap; }
+.price-review .pmenu__row[data-src]::after { margin: 0 0 6px; }
 .price-review::after { content: "Price review: orange = proposed, blue = earlier site price"; position: fixed; left: 50%; bottom: 14px; translate: -50% 0; z-index: 200; padding: 8px 14px; border-radius: 999px; background: #111; color: #fff; font: 600 12px/1.4 var(--mono); white-space: nowrap; pointer-events: none; }
 
 @media (max-width: 900px) {
@@ -2002,7 +1974,6 @@ html:not(.no-js) .prail:not(.is-ready) .prail__nodes li { opacity: 0; transform:
 }
 @media (max-width: 680px) {
   .pglance__row { grid-template-columns: minmax(0, 1fr) 40px; gap: 10px 14px; padding: 18px 2px; }
-  .pglance__n { display: none; }
   .pglance__from { grid-column: 1; grid-row: 2; font-size: 1.55rem; }
   .pglance__go { grid-column: 2; grid-row: 1 / span 2; width: 40px; height: 40px; }
   .pglance__name small { font-size: 13.5px; }
@@ -2011,7 +1982,7 @@ html:not(.no-js) .prail:not(.is-ready) .prail__nodes li { opacity: 0; transform:
   .plans--2 { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: clamp(272px, 84%, 380px); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); margin-inline: calc(var(--gutter) * -1); padding: 2px var(--gutter) 14px; scrollbar-width: none; max-width: none; }
   .pmenu { grid-template-columns: minmax(0, 1fr); }
   .pmenu--one .pmenu__rows { columns: 1; }
-  .pmenu__row { gap: 8px; }
+  .pmenu__link { gap: 8px; }
   .pmenu__name { font-size: 14.5px; }
   .pmenu__price { max-width: 55%; white-space: normal; }
   .pmenu__price b { white-space: nowrap; font-size: 15.5px; }

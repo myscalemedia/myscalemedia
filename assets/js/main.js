@@ -61,6 +61,21 @@ themeBtns.forEach((b) => b.addEventListener("click", () => {
 syncTheme();
 $$("[data-year]").forEach((el) => (el.textContent = String(new Date().getFullYear())));
 
+/* ---------------------------------------------------------------- opening titles (home, once per visit)
+   CSS plays them; here the visitor can skip them, and they are taken away at the end. */
+const intro = $(".intro");
+if (intro && root.classList.contains("intro-on")) {
+  let over = false;
+  const end = () => { if (over) return; over = true; root.classList.remove("intro-on"); intro.remove(); };
+  let shown = false;
+  const reveal = () => { if (!shown) window.dispatchEvent(new Event("introend")); shown = true; }; // the hero starts its own move as the screen lifts
+  const skip = () => { if (shown) return; intro.classList.add("is-off"); clearTimeout(timer); reveal(); setTimeout(end, 420); };
+  const timer = setTimeout(reveal, 2100);
+  ["pointerdown", "wheel", "touchmove", "keydown"].forEach((e) => window.addEventListener(e, skip, { once: true, passive: true }));
+  intro.addEventListener("animationend", (e) => { if (e.target === intro) end(); });
+  setTimeout(end, 4000);
+} else intro?.remove();
+
 /* ---------------------------------------------------------------- smooth scroll */
 let lenis = null;
 function initLenis() {
@@ -156,6 +171,21 @@ const io = new IntersectionObserver((entries) => {
   });
 }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
 $$(".rv, .words").forEach((el) => io.observe(el));
+// card icons draw themselves as their card comes in
+if (!reduceMotion) $$(".rv .card__icon svg").forEach((svg) => { if (![...svg.children].every((c) => c.getAttribute("fill") !== "currentColor")) return; [...svg.children].forEach((c) => c.setAttribute("pathLength", "1")); svg.setAttribute("data-draw", ""); });
+// "how it works" steps: the line above them follows the scroll and each step lights up as it passes
+$$(".steps").forEach((row) => {
+  if (reduceMotion) return;
+  const steps = $$(".step", row);
+  const update = () => {
+    const k = clamp((window.innerHeight * 0.92 - row.getBoundingClientRect().top) / (window.innerHeight * 0.5), 0, 1);
+    row.style.setProperty("--k", k.toFixed(3));
+    steps.forEach((s, i) => s.classList.toggle("is-wait", k < (i + 0.4) / steps.length));
+  };
+  const vis = near(row, update);
+  onScroll(() => vis.on && update());
+  update();
+});
 
 /* lazy posters: reel and film rows (and the home feed) load their posters as they come near the screen
    (videos load on play) */
@@ -585,16 +615,19 @@ if (lb) {
 }
 
 /* ---------------------------------------------------------------- process page: sticky step number */
+// Big screens: the film beside the steps (motion.js) shows the step that is being read. On phones the film sits on
+// top and plays all six by itself, and the number follows the film.
 const pflow = $("[data-pflow]");
 if (pflow) {
+  const film = $("[data-motion]", pflow), beside = window.matchMedia("(min-width: 901px)");
+  const show = (i) => { big.textContent = String(i + 1).padStart(2, "0"); label.textContent = steps[i].dataset.label; prog.style.setProperty("--p", `${((i + 1) / steps.length) * 100}%`); };
+  pflow.addEventListener("filmstep", (e) => { if (!beside.matches) show(e.detail); });
   const steps = $$(".pstep", pflow), big = $(".pflow__big", pflow), label = $(".pflow__label", pflow), prog = $(".pflow__prog", pflow);
   const update = () => {
     let idx = 0;
     steps.forEach((s, i) => { if (s.getBoundingClientRect().top < window.innerHeight * 0.55) idx = i; });
     steps.forEach((s, i) => s.classList.toggle("on", i === idx));
-    big.textContent = String(idx + 1).padStart(2, "0");
-    label.textContent = steps[idx].dataset.label;
-    prog.style.setProperty("--p", `${((idx + 1) / steps.length) * 100}%`);
+    if (beside.matches) { show(idx); if (film) film.dataset.step = idx; }
   };
   onScroll(update);
   update();

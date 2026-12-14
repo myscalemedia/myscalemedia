@@ -26,7 +26,7 @@ const ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 
 const inOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2);
 const BASE = new URL("../ribbon/", import.meta.url);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const small = matchMedia("(max-width: 760px)");
+const small = matchMedia("(max-width: 760px)"), column = matchMedia("(max-width: 900px)");
 const slow = !!navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ""));
 
 /* ---------------------------------------------------------------- matrices */
@@ -406,6 +406,7 @@ function run(canvas, opts, frame) {
   const eng = create(canvas, opts);
   if (!eng) return null;
   let q = 1, on = false, raf = 0, last = 0, sum = 0, n = 0, before = 0, settled = false, t = opts.t0 || 0, px = 0, py = 0, born = 0;
+  addEventListener("introend", () => { born = 0; }); // the opening titles just lifted: start the ribbon's entrance now
   const fit = () => {
     const r = canvas.getBoundingClientRect(); if (!r.width) return;
     const cap = small.matches ? 1.6 : 1.5, d = min(devicePixelRatio || 1, cap) * q, area = r.width * r.height * d * d, k = d * min(1, sqrt(3.4e6 / area));
@@ -476,7 +477,7 @@ document.querySelectorAll("canvas[data-ribbon]").forEach((c) => {
   if (reduce) return c.remove();
   const i = max(0, ACTS.findIndex((a) => a.name === c.dataset.ribbon)), o = c.dataset, num = (k, d) => (o[k] === undefined ? d : +o[k]);
   const start = () => run(c, { opaque: false, t0: 2, lost: () => c.remove() }, ({ now }) => {
-    const r = c.getBoundingClientRect(), tall = small.matches, d = clamp((r.top + r.height / 2 - innerHeight / 2) / innerHeight, -1, 1);
+    const r = c.getBoundingClientRect(), tall = (c.classList.contains("phead__gl") ? column : small).matches, d = clamp((r.top + r.height / 2 - innerHeight / 2) / innerHeight, -1, 1);
     return { p: i, hold: true, d: -d, g: 1 - pow(1 - clamp(now / 1.7), 3), zoom: num(tall ? "zoomSm" : "zoom", tall ? 1.4 : 1), cx: num(tall ? "xSm" : "x", 0), cy: num(tall ? "ySm" : "y", 0), glow: 0.8 };
   }) || c.remove();
   new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); start(); } }, { rootMargin: "40% 0px" }).observe(c);

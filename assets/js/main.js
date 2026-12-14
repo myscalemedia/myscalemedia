@@ -69,11 +69,11 @@ if (intro && root.classList.contains("intro-on")) {
   const end = () => { if (over) return; over = true; root.classList.remove("intro-on"); intro.remove(); };
   let shown = false;
   const reveal = () => { if (!shown) window.dispatchEvent(new Event("introend")); shown = true; }; // the hero starts its own move as the screen lifts
-  const skip = () => { if (shown) return; intro.classList.add("is-off"); clearTimeout(timer); reveal(); setTimeout(end, 420); };
-  const timer = setTimeout(reveal, 2100);
+  const skip = () => { if (shown) return; intro.classList.add("is-off"); clearTimeout(timer); reveal(); setTimeout(end, 820); };
+  const timer = setTimeout(reveal, 4350);
   ["pointerdown", "wheel", "touchmove", "keydown"].forEach((e) => window.addEventListener(e, skip, { once: true, passive: true }));
   intro.addEventListener("animationend", (e) => { if (e.target === intro) end(); });
-  setTimeout(end, 4000);
+  setTimeout(end, 6600);
 } else intro?.remove();
 
 /* ---------------------------------------------------------------- smooth scroll */
@@ -82,7 +82,7 @@ function initLenis() {
   // Phones and tablets keep the browser's own scrolling: Lenis leaves finger scrolling alone anyway, but it would
   // still run a loop on every frame for as long as the page is open.
   if (reduceMotion || touch || typeof window.Lenis !== "function") return;
-  lenis = new window.Lenis({ duration: 0.85, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
+  lenis = new window.Lenis({ duration: 1.35, easing: (t) => 1 - Math.pow(1 - t, 3.6) });
   const raf = (time) => { lenis.raf(time); requestAnimationFrame(raf); };
   requestAnimationFrame(raf);
 }
@@ -204,7 +204,7 @@ const countIO = new IntersectionObserver((entries) => {
     const el = e.target, end = parseFloat(el.dataset.count), dec = (el.dataset.count.split(".")[1] || "").length;
     const pre = el.dataset.pre || "", suf = el.dataset.suf || "";
     if (reduceMotion) { el.textContent = pre + end.toFixed(dec) + suf; return; }
-    const t0 = performance.now(), dur = 1600;
+    const t0 = performance.now(), dur = 2800;
     const tick = (t) => {
       const k = clamp((t - t0) / dur, 0, 1), v = end * (1 - Math.pow(1 - k, 3));
       el.textContent = pre + v.toFixed(dec) + suf;
@@ -320,7 +320,7 @@ if (viral) {
     const from = shown[key], t0 = performance.now();
     shown[key] = to;
     const tick = (t) => {
-      const k = clamp((t - t0) / 900, 0, 1), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+      const k = clamp((t - t0) / 1600, 0, 1), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
       setNum(el, v);
       if (k < 1 && shown[key] === to) requestAnimationFrame(tick);
     };
@@ -585,9 +585,9 @@ if (feed) {
   if (!reduceMotion) {
     // no automatic move while a card is playing with sound, or while the feed is off screen (nothing to show)
     const next = () => { if (sound < 0 && inView) go(active + 1); };
-    let timer = setInterval(next, 7500);
+    let timer = setInterval(next, 9500);
     feed.addEventListener("pointerenter", () => clearInterval(timer));
-    feed.addEventListener("pointerleave", () => { clearInterval(timer); timer = setInterval(next, 7500); });
+    feed.addEventListener("pointerleave", () => { clearInterval(timer); timer = setInterval(next, 9500); });
   }
 }
 
@@ -654,7 +654,7 @@ const money = (n) => "$" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const tally = (el) => {
   const to = Number(el.dataset.tally);
   if (!to || reduceMotion) return;
-  const from = Math.round(to * 0.55), t0 = performance.now(), dur = 1100;
+  const from = Math.round(to * 0.55), t0 = performance.now(), dur = 2000;
   el.style.minWidth = el.offsetWidth + "px"; // the number keeps its final width, so nothing beside it moves
   el.textContent = money(from);
   const step = (now) => {
@@ -697,7 +697,7 @@ $$("[data-ptabs]").forEach((box) => {
       if (on) {
         $$(".rv", panel).forEach((el) => { el.classList.add("in"); io.unobserve(el); });
         panel.classList.remove("is-enter"); void panel.offsetWidth; panel.classList.add("is-enter");
-        clearTimeout(panel._enter); panel._enter = setTimeout(() => panel.classList.remove("is-enter"), 1000);
+        clearTimeout(panel._enter); panel._enter = setTimeout(() => panel.classList.remove("is-enter"), 1900);
         $$(".tally", panel).forEach((el) => { tallyIO.unobserve(el); tally(el); });
       }
     });
@@ -1094,6 +1094,21 @@ $$(".wshow").forEach((w) => {
 /* Endless moving rows (CSS animations) stop while they are off screen (.is-off in style.css), so the phone
    isn't redrawing a long strip of pictures nobody can see. */
 $$(".wshow, .marquee, .brands").forEach((el) => new IntersectionObserver(([e]) => el.classList.toggle("is-off", !e.isIntersecting)).observe(el));
+
+/* ---------------------------------------------------------------- glass cards: the light follows the pointer, the icon leans with it */
+if (finePointer && !reduceMotion) $$(".other, .opt, .prail__card, .card, .pglance__row").forEach((el) => {
+  let q = 0;
+  el.addEventListener("pointermove", (e) => {
+    if (q) return;
+    q = requestAnimationFrame(() => {
+      q = 0;
+      const r = el.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width, 0, 1), y = clamp((e.clientY - r.top) / r.height, 0, 1);
+      el.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`); el.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+      el.style.setProperty("--ry", `${((x - 0.5) * 22).toFixed(2)}deg`); el.style.setProperty("--rx", `${((0.5 - y) * 18).toFixed(2)}deg`);
+    });
+  });
+  el.addEventListener("pointerleave", () => ["--rx", "--ry"].forEach((k) => el.style.setProperty(k, "0deg")));
+});
 
 /* ---------------------------------------------------------------- cards that lean towards the pointer (team, service photo) */
 if (finePointer && !reduceMotion) $$(".face:not(.face--soon), .sd-visual").forEach((el) => {

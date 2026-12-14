@@ -272,7 +272,7 @@ $$("[data-reel-row]").forEach((row) => {
     cancelAnimationFrame(anim);
     const from = track.scrollLeft, dist = target - from;
     if (reduceMotion || Math.abs(dist) < 1) { track.scrollLeft = target; release(); return; }
-    const ms = Math.min(900, 320 + Math.abs(dist) * 0.55), t0 = performance.now();
+    const ms = Math.min(1500, 600 + Math.abs(dist) * 0.8), t0 = performance.now();
     const ease = (k) => 1 - Math.pow(1 - k, 3); // ease-out: fast start, soft landing
     const step = (now) => {
       const k = Math.min(1, (now - t0) / ms);
@@ -408,7 +408,7 @@ $$("[data-kin]").forEach((root) => {
   const words = $$(".m-kin__words span", root);
   let i = 0, timer = 0;
   const show = () => { words.forEach((w, k) => { w.classList.remove("on"); void w.offsetWidth; if (k === i) w.classList.add("on"); }); };
-  const start = () => { clearInterval(timer); show(); if (!reduceMotion) timer = setInterval(() => { i = (i + 1) % words.length; show(); }, 1800); };
+  const start = () => { clearInterval(timer); show(); if (!reduceMotion) timer = setInterval(() => { i = (i + 1) % words.length; show(); }, 3000); };
   tabs(root, (b) => { root.classList.remove("is-bold", "is-minimal", "is-glitch"); root.classList.add(`is-${b.dataset.style}`); i = 0; start(); });
   onView(root, start);
 });
@@ -429,7 +429,7 @@ $$("[data-serp]").forEach((root) => {
     const order = [us, ...rows.filter((r) => r !== us)];
     order.forEach((r, i) => r.style.setProperty("--pos", i));
     let n = 6;
-    const tick = setInterval(() => { n -= 1; rank.textContent = n; if (n <= 1) clearInterval(tick); }, 220);
+    const tick = setInterval(() => { n -= 1; rank.textContent = n; if (n <= 1) clearInterval(tick); }, 380);
   };
   reduceMotion ? climb() : onView(root, () => setTimeout(climb, 400), 0.5);
 });
@@ -471,7 +471,7 @@ $$('[data-dash="lines"]').forEach((root) => {
   const len = line.getTotalLength?.() || 1200;
   if (!reduceMotion) {
     line.style.strokeDasharray = len; line.style.strokeDashoffset = len;
-    onView(root, () => { line.style.transition = "stroke-dashoffset 1.6s cubic-bezier(.2,.7,.2,1)"; line.style.strokeDashoffset = 0; setTimeout(() => { line.style.strokeDasharray = ""; line.style.strokeDashoffset = ""; line.style.transition = ""; }, 1700); });
+    onView(root, () => { line.style.transition = "stroke-dashoffset 2.8s cubic-bezier(.2,.7,.2,1)"; line.style.strokeDashoffset = 0; setTimeout(() => { line.style.strokeDasharray = ""; line.style.strokeDashoffset = ""; line.style.transition = ""; }, 2900); });
   }
 });
 $$('[data-dash="bars"]').forEach((root) => {
@@ -549,9 +549,9 @@ $$("[data-chat]").forEach((root) => {
     let t = 300;
     msgs.forEach((m) => {
       const us = m.classList.contains("m-msg--us");
-      if (us) { timers.push(setTimeout(() => { typing.classList.add("on"); m.before(typing); }, t)); t += 1100; }
+      if (us) { timers.push(setTimeout(() => { typing.classList.add("on"); m.before(typing); }, t)); t += 1700; }
       timers.push(setTimeout(() => { typing.classList.remove("on"); m.classList.add("on"); }, t));
-      t += us ? 700 : 900;
+      t += us ? 1100 : 1400;
     });
   };
   $("[data-chat-replay]", root).addEventListener("click", play);

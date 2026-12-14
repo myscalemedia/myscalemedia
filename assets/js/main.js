@@ -1,7 +1,7 @@
 /* ==========================================================================
    MY SCALE MEDIA — main.js
    Shared interactions for every page. No build step: loaded as an ES module.
-   3D scenes live in scenes.js and are only loaded on pages that use them.
+   The 3D ribbon lives in ribbon.js, which only the pages that show it load.
    ========================================================================== */
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -235,7 +235,8 @@ if (svcCards.length && !reduceMotion) {
     });
     ks.forEach((k, i) => {
       if (k < 0) return;
-      svcCards[i].style.transform = `scale(${1 - k * 0.05})`;
+      // the covered card leans back into the stack
+      svcCards[i].style.transform = `perspective(1400px) rotateX(${(-k * 9).toFixed(2)}deg) scale(${1 - k * 0.06})`;
       // (phones: the card behind only shrinks; dimming it with a filter on every frame costs more than it shows)
       if (!touch) svcCards[i].style.filter = `brightness(${1 - k * 0.12})`;
     });
@@ -260,6 +261,7 @@ if (viral) {
   const slides = $$("[data-home-slide]", viral);
   const vids = slides.map((sl) => $("video", sl));
   const n = slides.length;
+  let rise = 1;
   const phone = $(".phone", viral), floats = $$(".float", viral);
   const swaps = $$(".viral__swap span", viral), swapWrap = $(".viral__swap", viral);
   const bars = $$(".reel__top b", viral);
@@ -355,6 +357,11 @@ if (viral) {
     sl.style.opacity = (1 - a * 0.35).toFixed(3);
   });
 
+  if (!reduceMotion) for (let k = 1; k <= 8; k++) {
+    const slice = document.createElement("i");
+    slice.className = "phone__edge"; slice.style.transform = `translateZ(${-k * 2.5}px)`;
+    phone.prepend(slice);
+  }
   const update = () => {
     const ih = window.innerHeight, r = viral.getBoundingClientRect();
     const total = Math.max(1, r.height - ih), s = clamp(-r.top, 0, total), p = s / total;
@@ -362,6 +369,7 @@ if (viral) {
     const enter = clamp(s / (ih * 0.6), 0, 1), e = 1 - Math.pow(1 - enter, 3);
     phone.style.setProperty("--py", `${(1 - e) * 55}%`);
     phone.style.setProperty("--ps", (0.84 + e * 0.16).toFixed(3));
+    rise = 1 - e;
     viral.style.setProperty("--glow", e.toFixed(2));
     const fl = clamp((s - ih * 0.35) / (ih * 0.45), 0, 1);
     floats.forEach((f, k) => {
@@ -377,6 +385,11 @@ if (viral) {
     const move = i < n - 1 ? ease(clamp((f - 0.55) / 0.45, 0, 1)) : 0;
     const pos = i + move;
     place(pos);
+    // it turns to face you as it arrives, and swings a little each time the next reel comes in
+    if (!reduceMotion) {
+      phone.style.setProperty("--ry", `${(-42 * rise + 16 * Math.sin(pos * Math.PI)).toFixed(2)}deg`);
+      phone.style.setProperty("--rx", `${(16 * rise).toFixed(2)}deg`);
+    }
     setActive(clamp(Math.round(pos), 0, n - 1));
     bars.forEach((b, k) => b.style.setProperty("--w", k < i ? "100%" : k === i ? `${(f * 100).toFixed(1)}%` : "0%"));
     progEl?.style.setProperty("--p", `${p * 100}%`);
@@ -1049,60 +1062,24 @@ $$(".wshow").forEach((w) => {
    isn't redrawing a long strip of pictures nobody can see. */
 $$(".wshow, .marquee, .brands").forEach((el) => new IntersectionObserver(([e]) => el.classList.toggle("is-off", !e.isIntersecting)).observe(el));
 
-/* ---------------------------------------------------------------- home hero: 4 slides
-   Next slide every 7.5 s (long enough to read the text), looping. A horizontal trackpad / mouse scroll inside the hero (only when it is
-   more sideways than up-down, so page scrolling is never blocked) or a left/right swipe changes slide;
-   any manual change restarts the timer. Paused while the tab is hidden. */
-const heroBox = $("[data-hero-slides]");
-if (heroBox) {
-  const slides = $$(".hero__slide", heroBox), bgs = $$(".hero__bg", heroBox), n = slides.length;
-  let cur = 0, timer = 0, lockUntil = 0, acc = 0, lastWheel = 0;
-  // Video backgrounds: only the shown slide plays, from the start of its clip; the next one starts loading.
-  // Nothing plays or loads (apart from the first poster) until the page has finished loading, so the
-  // first screen appears fast. (Reduced motion: posters only.)
-  let loaded = false;
-  const poster = (bg) => { if (bg.dataset.poster) { bg.poster = bg.dataset.poster; delete bg.dataset.poster; } };
-  const playBg = () => bgs.forEach((bg, i) => {
-    if (bg.tagName !== "VIDEO") return;
-    if (i === cur) poster(bg);
-    if (!loaded) return;
-    if (i === cur && !reduceMotion && !document.hidden) { bg.currentTime = 0; bg.play().catch(() => {}); }
-    else bg.pause();
-    if (i === (cur + 1) % n) poster(bg);
+/* ---------------------------------------------------------------- cards that lean towards the pointer (team, service photo) */
+if (finePointer && !reduceMotion) $$(".face:not(.face--soon), .sd-visual").forEach((el) => {
+  let q = 0;
+  // the reveal animation owns the transform until the pointer first comes in
+  el.addEventListener("pointerenter", () => { el.dataset.tilt = ""; }, { once: true });
+  el.addEventListener("pointermove", (e) => {
+    if (q) return;
+    q = requestAnimationFrame(() => {
+      q = 0;
+      const r = el.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width, 0, 1) - 0.5, y = clamp((e.clientY - r.top) / r.height, 0, 1) - 0.5;
+      el.classList.add("is-tilting");
+      el.style.setProperty("--ty", `${(x * 13).toFixed(2)}deg`);
+      el.style.setProperty("--tx", `${(-y * 11).toFixed(2)}deg`);
+    });
   });
-  // The next slide's video starts loading only once the shown one is actually playing, so on a phone connection
-  // the two never share the bandwidth (slow connection or Data Saver: it loads when its turn comes).
-  const warmNext = () => { const bg = bgs[(cur + 1) % n]; if (n > 1 && bg?.tagName === "VIDEO" && !slowNet && bg.preload !== "auto") bg.preload = "auto"; };
-  bgs.forEach((bg, i) => { if (bg.tagName === "VIDEO") bg.addEventListener("playing", () => { if (i === cur) warmNext(); }); });
-  const onLoaded = () => { loaded = true; playBg(); };
-  if (document.readyState === "complete") onLoaded(); else window.addEventListener("load", onLoaded, { once: true });
-  const show = (k) => {
-    cur = (k + n) % n;
-    slides.forEach((s, i) => { s.classList.toggle("is-on", i === cur); s.toggleAttribute("aria-hidden", i !== cur); });
-    bgs.forEach((bg, i) => bg.classList.toggle("is-on", i === cur));
-    playBg();
-  };
-  playBg();
-  const start = () => { clearInterval(timer); if (n > 1 && !document.hidden) timer = setInterval(() => show(cur + 1), 7500); };
-  const go = (dir) => { show(cur + dir); start(); };
-  start();
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { clearInterval(timer); bgs.forEach((bg) => bg.tagName === "VIDEO" && bg.pause()); } else { start(); playBg(); } });
-  heroBox.addEventListener("wheel", (e) => {
-    if (n < 2 || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // up-down scrolling: leave it to the page
-    e.preventDefault(); // no browser back/forward swipe while the hero changes slide
-    const now = performance.now();
-    if (now - lastWheel > 250) acc = 0;
-    lastWheel = now;
-    if (now < lockUntil) return;
-    acc += e.deltaX;
-    if (Math.abs(acc) < 30) return;
-    go(acc > 0 ? 1 : -1);
-    acc = 0; lockUntil = now + 900; // one gesture = one slide
-  }, { passive: false });
-  let sx = 0, sy = 0;
-  heroBox.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-  heroBox.addEventListener("touchend", (e) => {
-    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    if (n > 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
-  }, { passive: true });
-}
+  el.addEventListener("pointerleave", () => {
+    el.classList.remove("is-tilting");
+    el.style.setProperty("--tx", "0deg");
+    el.style.setProperty("--ty", "0deg");
+  });
+});

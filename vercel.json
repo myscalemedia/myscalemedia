@@ -183,7 +183,7 @@
       ]
     },
     {
-      "source": "/assets/(img|images|video)/(.*)",
+      "source": "/assets/(img|images|video|ribbon)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

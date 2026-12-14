@@ -161,7 +161,7 @@ $$("[data-words]").forEach((el) => {
   walk(el, { i: 0 });
   el.classList.add("words");
 });
-// What is on screen when the page opens reveals about twice as fast ("quick"); the slower reveal stays for scrolling.
+// What is on screen when the page opens reveals a little sooner ("quick"); the slower reveal stays for scrolling.
 const revealStart = performance.now();
 const io = new IntersectionObserver((entries) => {
   entries.forEach((e) => {

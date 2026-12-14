@@ -12,7 +12,7 @@
    reduced motion they wait, paused on a finished picture. A browser without WebGL2 shows
    the still picture from <noscript> (or data-still) instead.
    ========================================================================== */
-import { stage, INFO } from "./stage3d.js?v=2f859c0ea0";
+import { stage, INFO } from "./stage3d.js?v=a6337a09a0";
 
 const { min, max, abs, floor, round, exp } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v));

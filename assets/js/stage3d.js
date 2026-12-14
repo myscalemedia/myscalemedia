@@ -469,8 +469,7 @@ const SCENES = {
       S.group([-2.05 * f, -4.35 - (Y - 5) * 0.7, 1.5], [-0.22, 0.2, 0.08], 0.9, () => ["#096b6d", C.teal, C.cyan, C.gold, C.orange, "#e6501e"].forEach((c, i) => {
         const a = (0.92 - i * 0.37) * open; S.group([0, 0, i * 0.13], [0, 0, a], 1, () => { S.block([0, 1.72, 0], [1.12, 3.75, 0.1], { r: 0.2, edge: 0.04, col: C.white }); S.block([0, 2.02, 0.05], [0.98, 2.9, 0.06], { r: 0.14, edge: 0.02, col: c, fall: false }); });
       }));
-      // glass and color
-      S.ball([2.95 * f, 3.15 + (Y - 5) * 0.75 + 0.18 * sin(t / L * TAU * 2), 1.9], 1.05, { glass: true, frost: 0, fill: 0.03, bend: 0.34, layer: 1 });
+      // color
       S.ring([-3.35 * f, 3.65 + (Y - 5) * 0.75, 0.9], 0.6, 0.26, { rot: [0.7 + t / L * TAU, 0.5 + t / L * TAU, 0], col: "#ea5a1e" });
       S.block([3.6 * f, -0.7, 2.3], [1.05, 1.05, 1.05], { rot: [0.55 + 0.4 * sin(t / L * TAU), 0.7 + t / L * TAU, 0.2], r: 0.24, edge: 0.2, col: C.teal });
       // the pen draws on glass

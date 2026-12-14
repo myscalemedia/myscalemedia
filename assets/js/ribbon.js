@@ -10,8 +10,8 @@
      3 designs two print rolls of brand and social work
      4 ads     a growth curve from one edge of the screen to the other: the same ads, bigger and bigger
    Between two acts the pictures let go, the ribbons go back to the logo colours,
-   fly to the next shape and the next pictures settle in. Glass balls drift along and
-   bend what is behind them (BALLS). SLOW sets the pace of everything that moves by itself.
+   fly to the next shape and the next pictures settle in. SLOW sets the pace
+   of everything that moves by itself.
 
    Other pages: <canvas data-ribbon="mark|reels|sites|designs|ads"> shows one act.
 
@@ -131,14 +131,6 @@ const ACTS = [
   } },
 ];
 const CELLS = 8, MARGIN = 0.045;
-// glass balls per act: [x, y, size], x/y from the middle of the ribbon in halves of the screen height
-const BALLS = [
-  [[-0.62, 0.5, 0.15], [0.66, -0.5, 0.2], [0.6, 0.62, 0.075], [-0.24, -0.76, 0.06]],
-  [[-0.74, 0.44, 0.13], [0.8, -0.3, 0.17], [0.42, 0.66, 0.08], [-0.3, -0.64, 0.07]],
-  [[-0.5, 0.6, 0.1], [0.78, -0.34, 0.17], [0.9, 0.5, 0.1], [0.1, -0.7, 0.06]],
-  [[0.2, 0.04, 0.12], [1.1, -0.4, 0.15], [-1.02, 0.34, 0.1], [0.2, -0.62, 0.06]],
-  [[0.12, 0.34, 0.09], [0.7, -0.4, 0.16], [0.52, 0.62, 0.12], [-0.9, 0.02, 0.055]],
-];
 
 /* ---------------------------------------------------------------- shaders */
 const VS = `#version 300 es
@@ -241,23 +233,6 @@ void main(){
   } else { float a=clamp(s.a+max(g.r,max(g.g,g.b))*uBg.x,0.,1.); o=vec4(min(s.rgb+g*uBg.x,vec3(a)),a); }
 }`;
 
-const VS_BALL = `#version 300 es
-precision highp float; uniform vec4 uC; out vec2 vP; void main(){ vP=(vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.)*1.04; gl_Position=vec4(uC.xy+vP*uC.zw,0.,1.); }`;
-const FS_BALL = `#version 300 es
-precision highp float; uniform sampler2D uT; uniform vec2 uPx, uS; uniform vec4 uC; uniform float uA; in vec2 vP; out vec4 o;
-float win(vec3 r, vec3 n, vec3 x, vec2 s, float k){ float d=dot(r,n); if(d<=.02) return 0.; vec3 y=cross(n,x); vec2 p=abs(vec2(dot(r,x),dot(r,y))/d); vec2 e=smoothstep(s+k,s-k,p); return e.x*e.y; }
-void main(){
-  float q=length(vP), aa=fwidth(q); if(q>1.+aa) discard; float cov=(1.-smoothstep(1.-aa,1.+aa,q))*uA; q=min(q,.9995); vec3 n=vec3(vP*min(1.,.9995/max(length(vP),1e-4)),sqrt(1.-q*q));
-  vec2 c=uC.xy*.5+.5, h=uC.zw*.5; float k=mix(.46,-1.5,pow(q,5.)); vec4 back=texture(uT,gl_FragCoord.xy*uPx);
-  vec4 g=texture(uT,c+vP*h*k); vec4 t=vec4(texture(uT,c+vP*h*(k-.05*q)).r,g.g,texture(uT,c+vP*h*(k+.05*q)).b,g.a);
-  vec3 R=vec3(2.*n.z*n.xy,2.*n.z*n.z-1.); float fr=pow(1.-n.z,2.6), rim=smoothstep(.8,.99,q);
-  vec3 l=vec3(1.,1.02,1.02)*win(R,normalize(vec3(-.5,.75,.45)),normalize(vec3(.8,.5,0.)),vec2(.42,.26),.05)*.85;
-  l+=vec3(.25,.95,.9)*win(R,normalize(vec3(-.96,-.1,.1)),vec3(0,1,0),vec2(.9,.1),.1)*.7; l+=vec3(1.,.72,.3)*win(R,normalize(vec3(.8,-.6,.1)),normalize(vec3(.6,.8,0.)),vec2(.8,.14),.14)*.8;
-  l+=vec3(.75,.95,.95)*fr*.34+vec3(1.)*rim*.1*(.4+.6*n.y); l+=mix(vec3(.2,.8,.75),vec3(1.,.75,.3),vP.x*.5+.5)*.16*smoothstep(.55,0.,length(vP-vec2(.34,-.46)));
-  float a=clamp(max(t.a,max(l.r,max(l.g,l.b))),0.,1.); vec4 glass=vec4(t.rgb*(1.-.12*fr)+l,max(a,.05)); glass.rgb=mix(glass.rgb,min(glass.rgb,vec3(glass.a)),uS.x);
-  o=mix(back,glass,cov);
-}`;
-
 /* ---------------------------------------------------------------- one canvas */
 function create(canvas, { opaque }) {
   const gl = canvas.getContext("webgl2", { alpha: !opaque, antialias: false, depth: false, premultipliedAlpha: true, powerPreference: "high-performance" });
@@ -268,13 +243,13 @@ function create(canvas, { opaque }) {
     gl.linkProgram(p);
     return p;
   };
-  const list = [prog(VS, FS), prog(VS, "#version 300 es\nprecision lowp float; void main(){}"), prog(FSQ, FS_DOWN), prog(FSQ, FS_BLUR), prog(FSQ, FS_OUT), prog(VS_BALL, FS_BALL)];
+  const list = [prog(VS, FS), prog(VS, "#version 300 es\nprecision lowp float; void main(){}"), prog(FSQ, FS_DOWN), prog(FSQ, FS_BLUR), prog(FSQ, FS_OUT)];
   for (const p of list) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.warn("ribbon:", gl.getShaderInfoLog(p["s" + gl.VERTEX_SHADER]), gl.getShaderInfoLog(p["s" + gl.FRAGMENT_SHADER]), gl.getProgramInfoLog(p)); return null; }
     p.u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); p.u[a.name] = gl.getUniformLocation(p, a.name); }
   }
-  const [pMain, pDepth, pDown, pBlur, pOut, pBall] = list;
+  const [pMain, pDepth, pDown, pBlur, pOut] = list;
   const hdr = !!gl.getExtension("EXT_color_buffer_float") || !!gl.getExtension("EXT_color_buffer_half_float");
   const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
 
@@ -311,13 +286,13 @@ function create(canvas, { opaque }) {
   const target = (w, h) => { const t = tex(gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, hdr ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
   const size = (w, h) => {
     if (w === W && h === H) return; W = canvas.width = w; H = canvas.height = h;
-    if (T) { for (const x of [T.s, T.f, T.a, T.b, T.c, T.d]) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); } gl.deleteFramebuffer(T.m); T.r.forEach((r) => gl.deleteRenderbuffer(r)); }
+    if (T) { for (const x of [T.s, T.a, T.b, T.c, T.d]) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); } gl.deleteFramebuffer(T.m); T.r.forEach((r) => gl.deleteRenderbuffer(r)); }
     const n = min(4, gl.getParameter(gl.MAX_SAMPLES)), rb = (f, at) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r); return r; };
     const m = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, m);
     const r = [rb(gl.RGBA8, gl.COLOR_ATTACHMENT0), rb(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT)];
     const s8 = () => { const t = tex(gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
     const q = (k) => [max(1, w >> k), max(1, h >> k)];
-    T = { m, r, s: s8(), f: s8(), a: target(...q(2)), b: target(...q(2)), c: target(...q(4)), d: target(...q(4)) };
+    T = { m, r, s: s8(), a: target(...q(2)), b: target(...q(2)), c: target(...q(4)), d: target(...q(4)) };
   };
   const quad = (p, dst, w, h, src, set) => { gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, dst); gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.uniform1i(p.u.uT, 0); gl.uniform2f(p.u.uPx, 1 / w, 1 / h); set?.(p.u); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
@@ -423,18 +398,7 @@ function create(canvas, { opaque }) {
     quad(pDown, T.c.f, T.c.w, T.c.h, T.a.t, (x) => gl.uniform1f(x.uK, 0));
     quad(pBlur, T.d.f, T.d.w, T.d.h, T.c.t, (x) => gl.uniform2f(x.uDir, 1.4, 0)); quad(pBlur, T.c.f, T.c.w, T.c.h, T.d.t, (x) => gl.uniform2f(x.uDir, 0, 1.4));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, T.c.t);
-    const balls = v.balls ?? 1; quad(pOut, balls > 0 ? T.f.f : null, W, H, T.s.t, (x) => { gl.uniform1i(x.uG, 1); gl.uniform1i(x.uH, 2); gl.uniform4f(x.uBg, v.glow ?? 1, 0, 0, opaque ? 1 : 0); gl.uniform2f(x.uC, v.cx * 0.5 + 0.5, v.cy * 0.5 + 0.5); gl.uniform1f(x.uTm, v.t); });
-    if (!(balls > 0)) return;
-    // the glass balls bend the finished picture
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.f.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(pBall); gl.viewport(0, 0, W, H); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.f.t);
-    const w = pBall.u; gl.uniform1i(w.uT, 0); gl.uniform2f(w.uPx, 1 / W, 1 / H); gl.uniform2f(w.uS, opaque ? 0 : 1, 0); const z = 1 / sqrt(v.zoom);
-    BALLS[a].forEach((m, i) => {
-      const n = BALLS[same ? a : b][i], k = same ? 0 : ease(0, 1, clamp(K * 1.3 - i * 0.1)), grow = ease(i * 0.12, 0.55 + i * 0.12, v.g) * balls; if (grow <= 0) return;
-      const size = mix(m[2], n[2], k) * z * grow * (1 + 0.05 * sin(PI * k)), near = 0.5 + size * 3;
-      const x = mix(m[0], n[0], k) * z + 0.025 * sin(v.t * 0.7 + i * 2.1) - v.px * 0.05 * near, y = mix(m[1], n[1], k) * z + 0.03 * cos(v.t * 0.55 + i * 1.7) - v.py * 0.05 * near + (i % 2 ? 0.14 : -0.14) * sin(PI * k) + (v.d || 0) * 0.16 * near;
-      gl.uniform4f(w.uC, v.cx + x / as, v.cy + y, size / as, size); gl.uniform1f(w.uA, min(1, grow * 1.6)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    });
+    quad(pOut, null, W, H, T.s.t, (x) => { gl.uniform1i(x.uG, 1); gl.uniform1i(x.uH, 2); gl.uniform4f(x.uBg, v.glow ?? 1, 0, 0, opaque ? 1 : 0); gl.uniform2f(x.uC, v.cx * 0.5 + 0.5, v.cy * 0.5 + 0.5); gl.uniform1f(x.uTm, v.t); });
   };
   return { gl, size, draw, load, maps, get w() { return W; }, get h() { return H; } };
 }
@@ -519,7 +483,7 @@ document.querySelectorAll("canvas[data-ribbon]").forEach((c) => {
   const i = max(0, ACTS.findIndex((a) => a.name === c.dataset.ribbon)), o = c.dataset, num = (k, d) => (o[k] === undefined ? d : +o[k]);
   const start = () => run(c, { opaque: false, t0: 2, lost: () => c.remove() }, ({ now }) => {
     const r = c.getBoundingClientRect(), tall = (c.classList.contains("phead__gl") ? column : small).matches, d = clamp((r.top + r.height / 2 - innerHeight / 2) / innerHeight, -1, 1);
-    return { p: i, hold: true, d: -d, g: ease(0, 1, now / 3.4), balls: c.classList.contains("phead__gl") ? 1 : 0.0001, zoom: num(tall ? "zoomSm" : "zoom", tall ? 1.4 : 1), cx: num(tall ? "xSm" : "x", 0), cy: num(tall ? "ySm" : "y", 0), glow: 0.8 };
+    return { p: i, hold: true, d: -d, g: ease(0, 1, now / 3.4), zoom: num(tall ? "zoomSm" : "zoom", tall ? 1.4 : 1), cx: num(tall ? "xSm" : "x", 0), cy: num(tall ? "ySm" : "y", 0), glow: 0.8 };
   }) || c.remove();
   new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); start(); } }, { rootMargin: "40% 0px" }).observe(c);
 });

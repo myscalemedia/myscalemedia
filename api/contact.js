@@ -22,9 +22,13 @@
 //   GET api/contact.php?slots=1   booked meeting times (times only, no names) for book.html
 //   GET api/contact.php?status=1  whether the database and email are set up (no secrets); creates the table
 // The database address and the API key stay on the server; the pages never see them.
+//
+// DASHBOARD: with ADMIN_WEBHOOK_URL (https://admin.myscalemedia.com/api/webhooks/website) and WEBSITE_WEBHOOK_SECRET
+// (the same value as in the dashboard's Vercel project) set, every form is also sent to the private dashboard,
+// signed, so it shows there as an inquiry, a client and (for bookings) a meeting request. Without them nothing changes.
 import { waitUntil } from "@vercel/functions";
 import { neon } from "@neondatabase/serverless";
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes, createHash, createHmac } from "node:crypto";
 
 const FORM_INBOX = "myscalemedia@gmail.com";
 const FORMSUBMIT_URL = "https://formsubmit.co/ajax";
@@ -339,6 +343,44 @@ async function formsubmitSend(kind, mail, v, pageUrl) {
   }
 }
 
+// ---- the private dashboard (see DASHBOARD at the top). Off until both settings exist.
+const ADMIN_WAIT_MS = 5000; // how long the visitor waits for the dashboard's answer; after that it finishes in the background
+const adminUrl = () => (process.env.ADMIN_WEBHOOK_URL || "").trim();
+const adminSecret = () => (process.env.WEBSITE_WEBHOOK_SECRET || process.env.ADMIN_WEBHOOK_SECRET || "").trim();
+const adminReady = () => /^https:\/\/\S+$/i.test(adminUrl()) && adminSecret().length >= 16;
+// A date and time picked in a time zone (Book a call), as a UTC time ("2026-12-14T09:00:00.000Z").
+function localIso(date, time, tz) {
+  if (!date || !time) return null;
+  const [y, m, d] = date.split("-").map(Number), [h, mi] = time.split(":").map(Number);
+  const wall = Date.UTC(y, m - 1, d, h, mi), zone = tz || TIMEZONE;
+  let ms = wall - zoneOffset(wall, zone);
+  ms = wall - zoneOffset(ms, zone);
+  return new Date(ms).toISOString();
+}
+// Sends one saved form to the dashboard, signed: header x-msm-signature "t=<unix seconds>,v1=<HMAC-SHA256 hex of
+// `${t}.${body}`>". Resolves to "sent" or "failed: <reason>"; never throws.
+async function sendToAdmin(r, kind, mDate, mTime) {
+  const meetingAt = kind === "meeting" && r.meetingAt ? new Date(r.meetingAt).toISOString() : kind === "book" ? localIso(mDate, mTime, r.timezone) : null;
+  const body = JSON.stringify({ ref: r.ref, form: kind, name: r.name, email: r.email, phone: r.phone || "", company: r.company || "", website: r.website || "",
+    instagram: r.instagram || "", service: r.service || "", plan: r.plan || "", plan_price: r.planPrice || "", message: r.message || "", details: r.details || {},
+    meeting_at: meetingAt, meeting_timezone: r.timezone || "", meeting_platform: r.platform || (kind === "book" ? "Google Meet" : ""), received_at: new Date().toISOString() });
+  const t = Math.floor(Date.now() / 1000);
+  const sig = createHmac("sha256", adminSecret()).update(`${t}.${body}`).digest("hex");
+  try {
+    const res = await fetch(adminUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-msm-signature": `t=${t},v1=${sig}`, "User-Agent": "MyScaleMedia-Website/1.0" },
+      body, signal: AbortSignal.timeout(15000),
+    });
+    if (res.ok) return "sent";
+    let data = null;
+    try { data = await res.json(); } catch {}
+    return `failed: ${oneLine((data && data.message) || "HTTP " + res.status, 120)}`;
+  } catch (e) {
+    return `failed: ${e && e.name === "TimeoutError" ? "no answer from the dashboard" : errText(e)}`;
+  }
+}
+
 function formKind(f) {
   const k = oneLine(f.form, 20).toLowerCase();
   if (["contact", "quote", "book", "onboard", "meeting"].includes(k)) return k;
@@ -421,6 +463,8 @@ async function handleSubmit(req) {
       saved = result === "saved";
     } catch (e) { console.error(`[forms] ${kind} ${v.ref} database (save):`, errText(e)); }
   }
+  // 3b. the private dashboard, when it is set up; runs while the email goes out
+  const toAdmin = adminReady() ? sendToAdmin(record, kind, mDate, mTime) : null;
 
   // 4. email the business inbox: through Resend when it is set up, else (or when Resend fails) through FormSubmit.
   const mail = leadMail(kind, v);
@@ -445,8 +489,14 @@ async function handleSubmit(req) {
     else log(status, via);
   }
   const emailed = status === "sent";
+  const forwarded = toAdmin ? await within(toAdmin, ADMIN_WAIT_MS, "pending") : "";
+  if (forwarded === "pending") after.push(toAdmin.then((s) => console.log(`[forms] ${kind} ${v.ref} dashboard ${s}`)));
+  else if (forwarded) console.log(`[forms] ${kind} ${v.ref} dashboard ${forwarded}`);
   // Nothing kept anywhere: say so, and the page offers to send the same details on WhatsApp instead.
-  if (!saved && !emailed && status !== "pending") return json({ ok: false, message: SEND_FAILED, fallback: "whatsapp" }, 502);
+  if (!saved && !emailed && status !== "pending" && forwarded !== "sent") {
+    if (after.length) waitUntil(Promise.all(after));
+    return json({ ok: false, message: SEND_FAILED, fallback: "whatsapp" }, 502);
+  }
   if (saved && status !== "pending") after.push(setEmailStatus(v.ref, status).catch((e) => console.error("[forms] database (status):", errText(e))));
   // The client's confirmation: from Resend when a sender address is set up, or FormSubmit's automatic reply.
   let confirm = false;
@@ -462,7 +512,7 @@ async function handleSubmit(req) {
 
 // GET ?status=1: what is set up, without secrets. Also creates the table, so it is ready before the first form.
 async function setupStatus() {
-  const out = { ok: true, database: "not connected (add a Neon database in Vercel > Storage)", email: resendKey() ? (mailFrom() ? "Resend, with client confirmations" : "Resend") : "FormSubmit (add RESEND_API_KEY to use Resend)", inbox: notifyInbox() ? "set" : "missing" };
+  const out = { ok: true, database: "not connected (add a Neon database in Vercel > Storage)", email: resendKey() ? (mailFrom() ? "Resend, with client confirmations" : "Resend") : "FormSubmit (add RESEND_API_KEY to use Resend)", inbox: notifyInbox() ? "set" : "missing", dashboard: adminReady() ? "set" : "not set" };
   if (dbReady()) {
     try { await ensureSchema(); await sql()`SELECT 1 AS ok`; out.database = "ready"; }
     catch (e) { console.error("[forms] database (status):", errText(e)); out.database = "error: see the function logs in Vercel"; }

@@ -72,6 +72,8 @@ const brand = (g, st, t, w, h, v) => {
 export const FILMS = Object.fromEntries(Object.entries(INFO).map(([k, f]) => [k, { ...f, scenes: [k] }]));
 FILMS.brand = { len: SHOTS.reduce((a, c) => a + c.d, 0), still: 45, bar: true, scenes: [...new Set(SHOTS.map((c) => c.scene))] };
 for (const k in FILMS) FILMS[k].label = LABEL[k];
+// the six service films play a little faster than real time (owner's wish, 2026-12-15); process and brand keep their pace
+for (const k of ["video", "marketing", "design", "ads", "web", "social"]) FILMS[k].rate = 1.3;
 // one frame of a film on a canvas
 export const frame = (g, name, t, w, h, v = {}) => {
   const st = stage(); if (!st) return; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
@@ -144,7 +146,7 @@ class Player {
     const f = this.film, k = 1 - exp(-dt * 2.2), r = this.r;
     this.v += ((this.off ? 0 : 1) - this.v) * (1 - exp(-dt * 2.8)); if (this.off && this.v < 0.01) this.v = 0; // softly on and off
     this.px += (clamp((mouse.x - r.left - r.width / 2) / (innerWidth / 2), -1, 1) - this.px) * k; this.py += (clamp((mouse.y - r.top - r.height / 2) / (innerHeight / 2), -1, 1) - this.py) * k;
-    const s = dt * this.v; this.clock += s;
+    const s = dt * this.v * (f.rate || 1); this.clock += s;
     if (this.step !== undefined) this.t = min(this.step * f.step + f.step - 0.02, this.t + s); // process: wait at the end of the step
     else if (this.once && this.t + s >= f.len + f.still) this.off = true;
     else { this.t += s; if (!this.once) this.t %= f.len; if (f.step) { const i = floor(this.t / f.step); if (i !== this.last) { this.last = i; this.box.dispatchEvent(new CustomEvent("filmstep", { detail: i, bubbles: true })); } } }

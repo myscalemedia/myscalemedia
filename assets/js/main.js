@@ -61,20 +61,21 @@ themeBtns.forEach((b) => b.addEventListener("click", () => {
 syncTheme();
 $$("[data-year]").forEach((el) => (el.textContent = String(new Date().getFullYear())));
 
-/* ---------------------------------------------------------------- opening titles (home, once per visit)
-   CSS plays them; here the visitor can skip them, and they are taken away at the end. */
+/* ---------------------------------------------------------------- opening (home, once per visit)
+   CSS plays it (the 3D logo rises, the name comes in, the screen lifts); here the visitor can skip it, the hero
+   hears when the screen starts to lift ("introend"), and the opening is taken away at the end. */
 const intro = $(".intro");
 if (intro && root.classList.contains("intro-on")) {
-  let over = false;
+  let over = false, shown = false;
   const end = () => { if (over) return; over = true; root.classList.remove("intro-on"); intro.remove(); };
-  let shown = false;
-  const reveal = () => { if (!shown) window.dispatchEvent(new Event("introend")); shown = true; }; // the hero starts its own move as the screen lifts
-  const skip = () => { if (shown) return; intro.classList.add("is-off"); clearTimeout(timer); reveal(); setTimeout(end, 820); };
-  const timer = setTimeout(reveal, 4350);
+  const reveal = () => { if (!shown) { root.classList.add("intro-up"); window.dispatchEvent(new Event("introend")); } shown = true; };
+  const skip = () => { if (shown) return; intro.classList.add("is-off"); reveal(); setTimeout(end, 850); };
   ["pointerdown", "wheel", "touchmove", "keydown"].forEach((e) => window.addEventListener(e, skip, { once: true, passive: true }));
-  intro.addEventListener("animationend", (e) => { if (e.target === intro) end(); });
-  setTimeout(end, 6600);
+  intro.addEventListener("animationstart", (e) => { if (e.target === intro && e.animationName === "intro-lift") reveal(); });
+  intro.addEventListener("animationend", (e) => { if (e.target === intro && e.animationName === "intro-lift") end(); });
+  setTimeout(reveal, 6500); setTimeout(end, 8000); // in case an animation never runs
 } else intro?.remove();
+const introOn = () => root.classList.contains("intro-on") && !root.classList.contains("intro-up"); // the opening still covers the page
 
 /* ---------------------------------------------------------------- smooth scroll */
 let lenis = null;
@@ -1091,6 +1092,102 @@ $$(".wshow").forEach((w) => {
   if (!vids.length || reduceMotion) return;
   new IntersectionObserver(([e]) => vids.forEach((v) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause())), { threshold: 0.05 }).observe(w);
 });
+/* ---------------------------------------------------------------- home hero: four films, one after the other
+   Each film plays for SLIDE seconds while the line over its name fills, then the next one fades in (with a band of
+   light crossing the screen). A click on a name, a left/right swipe or a sideways trackpad scroll changes film.
+   Only the film on screen plays; the next one starts loading once it does. Nothing plays or loads (apart from the
+   first poster) until the page has loaded, the clock waits for the opening to lift, and everything stops while
+   the hero is off screen or the tab is hidden. Reduced motion: posters only. */
+const heroBox = $("[data-hero-slides]");
+if (heroBox) {
+  const SLIDE = 7.5;
+  const slides = $$(".hero__slide", heroBox), bgs = $$(".hero__bg", heroBox), acts = $$("[data-act]", heroBox), sweep = $(".hero__sweep", heroBox), n = slides.length;
+  let cur = 0, k = 0, loaded = false, seen = true, raf = 0, last = 0, lockUntil = 0, acc = 0, lastWheel = 0;
+  const poster = (bg) => { if (bg.dataset.poster) { bg.poster = bg.dataset.poster; delete bg.dataset.poster; } };
+  const live = () => loaded && seen && !document.hidden && !introOn();
+  const playBg = () => bgs.forEach((bg, i) => {
+    if (bg.tagName !== "VIDEO") return; // a film that is missing: a dark panel
+    if (i === cur) poster(bg);
+    if (i === (cur + 1) % n) poster(bg);
+    if (i === cur && loaded && seen && !reduceMotion && !document.hidden) { if (bg.paused) bg.play().catch(() => {}); }
+    else bg.pause();
+  });
+  // the next film starts loading only once the shown one plays, so on a phone the two never share the connection
+  bgs.forEach((bg, i) => bg.addEventListener("playing", () => { const nx = bgs[(cur + 1) % n]; if (i === cur && n > 1 && !slowNet && nx.tagName === "VIDEO" && nx.preload !== "auto") nx.preload = "auto"; }));
+  const paint = () => acts.forEach((b, i) => b.style.setProperty("--k", i < cur ? 1 : i === cur ? k.toFixed(4) : 0));
+  const show = (i) => {
+    const next = (i + n) % n;
+    if (next !== cur) {
+      if (bgs[next].tagName === "VIDEO") bgs[next].currentTime = 0;
+      if (sweep && !reduceMotion) { sweep.classList.remove("is-on"); void sweep.offsetWidth; sweep.classList.add("is-on"); }
+    }
+    cur = next; k = 0;
+    slides.forEach((s, j) => { s.classList.toggle("is-on", j === cur); s.toggleAttribute("aria-hidden", j !== cur); });
+    bgs.forEach((bg, j) => bg.classList.toggle("is-on", j === cur));
+    acts.forEach((b, j) => { b.classList.toggle("is-on", j === cur); b.setAttribute("aria-pressed", String(j === cur)); });
+    paint(); playBg(); wake();
+  };
+  // the clock: only runs while the hero can be seen
+  const tick = (now) => {
+    raf = 0; const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (!live()) return;
+    k += dt / SLIDE;
+    if (k >= 1) show(cur + 1); else paint();
+    if (!raf) raf = requestAnimationFrame(tick);
+  };
+  function wake() { if (!raf && live()) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+  const refresh = () => { playBg(); wake(); };
+  const onLoaded = () => { loaded = true; refresh(); };
+  if (document.readyState === "complete") onLoaded(); else window.addEventListener("load", onLoaded, { once: true });
+  window.addEventListener("introend", () => { k = 0; paint(); refresh(); }); // the first film gets its full time once the opening lifts
+  document.addEventListener("visibilitychange", refresh);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; refresh(); }, { threshold: 0.02 }).observe(heroBox);
+  acts.forEach((b, i) => b.addEventListener("click", () => show(i)));
+  show(0);
+
+  heroBox.addEventListener("wheel", (e) => {
+    if (n < 2 || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // up-down scrolling: leave it to the page
+    e.preventDefault(); // no browser back/forward swipe while the hero changes film
+    const now = performance.now();
+    if (now - lastWheel > 250) acc = 0;
+    lastWheel = now;
+    if (now < lockUntil) return;
+    acc += e.deltaX;
+    if (Math.abs(acc) < 30) return;
+    show(cur + (acc > 0 ? 1 : -1));
+    acc = 0; lockUntil = now + 900; // one gesture = one film
+  }, { passive: false });
+  let sx = 0, sy = 0;
+  heroBox.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  heroBox.addEventListener("touchend", (e) => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (n > 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(cur + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  if (!reduceMotion) {
+    // scrolling away: the picture sinks back and the words rise out (--hs, 0 at the top to 1 a screen down)
+    let hs = -1;
+    onScroll(() => {
+      if (window.scrollY > window.innerHeight * 1.2 && hs === 1) return;
+      const v = clamp(window.scrollY / Math.max(1, heroBox.offsetHeight), 0, 1);
+      if (Math.abs(v - hs) > 0.001) { hs = v; heroBox.style.setProperty("--hs", v.toFixed(4)); }
+    });
+    queueScroll();
+    // depth: the picture moves a little against the mouse, the words a little with it
+    if (finePointer && !touch) {
+      let tx = 0, ty = 0, mx = 0, my = 0, mraf = 0;
+      const step = () => {
+        mx += (tx - mx) * 0.06; my += (ty - my) * 0.06;
+        heroBox.style.setProperty("--mx", mx.toFixed(4)); heroBox.style.setProperty("--my", my.toFixed(4));
+        mraf = Math.abs(tx - mx) + Math.abs(ty - my) > 0.002 ? requestAnimationFrame(step) : 0;
+      };
+      const aim = (x, y) => { tx = x; ty = y; if (!mraf) mraf = requestAnimationFrame(step); };
+      heroBox.addEventListener("pointermove", (e) => { const r = heroBox.getBoundingClientRect(); aim(clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1)); });
+      heroBox.addEventListener("pointerleave", () => aim(0, 0));
+    }
+  }
+}
+
 /* Endless moving rows (CSS animations) stop while they are off screen (.is-off in style.css), so the phone
    isn't redrawing a long strip of pictures nobody can see. */
 $$(".wshow, .marquee, .brands").forEach((el) => new IntersectionObserver(([e]) => el.classList.toggle("is-off", !e.isIntersecting)).observe(el));

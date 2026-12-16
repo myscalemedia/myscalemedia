@@ -377,26 +377,6 @@ body.menu-open { overflow: hidden; }
   .hero__shade { background: linear-gradient(180deg, rgba(2, 10, 11, 0.55) 0%, rgba(2, 10, 11, 0) 20%), linear-gradient(0deg, rgba(2, 10, 11, 0.95) 0%, rgba(2, 10, 11, 0.82) 34%, rgba(2, 10, 11, 0) 66%); }
 }
 
-/* ---------------------------------------------------------------- home: statement band
-   A dark card with one line about the agency (the 3D ring of reels was taken out on 2026-12-16 at the client's
-   request). Dark in both themes, like the hero. Where the browser can, the card grows into place as it scrolls in. */
-.reelband { padding: 10px; }
-.reelband__card { position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: flex-end; padding: clamp(44px, 6vw, 96px) clamp(24px, 4vw, 56px); border-radius: var(--r-xl); color: #f4f3ef; background: radial-gradient(80% 90% at 72% 42%, #0a4446 0%, #052224 50%, #020b0c 100%); }
-.reelband__shade { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 85% at 0% 100%, rgba(2, 10, 11, 0.88) 0%, rgba(2, 10, 11, 0.45) 45%, rgba(2, 10, 11, 0) 75%); }
-.reelband__text { display: grid; justify-items: start; gap: 20px; max-width: 600px; }
-.reelband__text .h2 { color: #f6f5f1; }
-.reelband__text p { max-width: 40ch; font-size: 17px; line-height: 1.55; color: rgba(244, 243, 239, 0.84); }
-@media (max-width: 760px) {
-  .reelband__card { padding: 44px 20px 32px; }
-  .reelband__shade { background: linear-gradient(0deg, rgba(2, 10, 11, 0.92) 0%, rgba(2, 10, 11, 0.6) 36%, rgba(2, 10, 11, 0) 62%); }
-}
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .reelband__card { animation: band-in linear both; animation-timeline: view(); animation-range: entry 0% cover 38%; }
-  }
-}
-@keyframes band-in { from { transform: scale(0.9) translateY(48px); border-radius: 64px; } to { transform: none; } }
-
 /* ---------------------------------------------------------------- marquee */
 .marquee { overflow: hidden; padding: clamp(36px, 5vw, 64px) 0 clamp(20px, 3vw, 32px); }
 .marquee__track { display: flex; width: max-content; animation: marquee 70s linear infinite; }
